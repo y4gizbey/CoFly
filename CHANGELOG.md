@@ -14,6 +14,7 @@
 - 386 kontrolün 385'i gerçek uçakta iki yönde denendi. Yunuslama trimi motorlar kapalıyken doğrulanamadı.
 - Doğrudan bağlantıdan sonra uygulama kapanırken görülen bellek hatasına karşı ağ modülü artık düzgün kapatılıyor.
 - Hakkında bölümüne "Support CoFly" butonu eklendi.
+- Kaynaktan çalıştırılan pencerede de CoFly ikonu görünüyor.
 
 ## 1.1.0
 

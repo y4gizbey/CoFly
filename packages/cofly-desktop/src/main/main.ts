@@ -125,6 +125,8 @@ function createWindow(): BrowserWindow {
   const ui = join(import.meta.dirname, 'ui', 'index.html');
   const window = new BrowserWindow({
     width: 1200, height: 780, minWidth: 420, minHeight: 560, show: false, backgroundColor: '#0c1218', title: 'CoFly',
+    // Kurulu uygulama ikonu CoFly.exe'den alır; kaynaktan çalışırken Electron'unki görünmesin.
+    ...(app.isPackaged ? {} : { icon: join(import.meta.dirname, '../build/icon.png') }),
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#c9d2da', height: 48 },
     webPreferences: {
       preload: join(import.meta.dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false,
