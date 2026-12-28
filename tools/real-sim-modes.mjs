@@ -1,5 +1,5 @@
 // Konum olarak yazılamayan kontrolleri (basış, MCDU tuşu, otopilot kipleri, Mach ve track kadranı) gerçek uçak ↔ sahte uçak oturumunda iki yönde dener.
-// Kullanım: node tools/real-sim-modes.mjs [adım adları]   Adımlar: keys calls warning dials ap approach athr loc gear thrust levers apu pressure fire
+// Kullanım: node tools/real-sim-modes.mjs [adım adları]   Adımlar: keys calls warning dials ap approach athr loc gear thrust levers apu pressure fire following
 // athr, loc ve gear yalnızca havada denenebilir.
 import { CoFlyEngine } from '../packages/cofly-engine/dist/index.js';
 import { MockTransport, SimAdapter, SimConnectTransport } from '../packages/cofly-simbridge/dist/index.js';
@@ -186,6 +186,23 @@ const ALL = {
     await sleep(500);
     mockSim.user('L:ini_gear_handle_status', 1);
     report('gear.lever sahte→gerçek aşağı', await until(() => both(1), 3000));
+  },
+  /** Yakıt ve trim düğme değildir; değerleri her an uçuran pilottan izlenir. */
+  async following() {
+    const list = real.activeProfile.controls.filter((c) => /^(fuel\.qty\.|fctl\.(pitch|rudder)Trim)/.test(c.id));
+    const before = new Map(list.map((c) => [c.id, real.read(c.id)]));
+    const goal = (c) => before.get(c.id) + (c.group === 'fuel' ? (before.get(c.id) > 40 ? -20 : 20) : c.id === 'fctl.pitchTrim' ? 1 : 0.05);
+    const at = (port, c, v) => Math.abs((port.read(c.id) ?? NaN) - v) <= c.epsilon;
+    for (const c of list) {
+      hand.setVar(c.read.name, c.read.unit, goal(c));
+      report(`${c.id} uçuran gerçek, sahte izledi`, await until(() => at(real, c, goal(c)) && at(mock, c, goal(c)), 4000));
+    }
+    await handover(true);
+    for (const c of list) {
+      mockSim.user(c.read.name, before.get(c.id));
+      report(`${c.id} uçuran sahte, gerçek izledi`, await until(() => at(real, c, before.get(c.id)), 6000));
+    }
+    await handover(false);
   },
   /** Kol, uçağın kendi hesapladığı kol karşılığı N1 ile denetlenir; motorlar çalışıyor olmalıdır. */
   async thrust() {

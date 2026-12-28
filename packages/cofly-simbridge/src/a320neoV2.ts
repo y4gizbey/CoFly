@@ -124,7 +124,7 @@ const flightControls: ControlDef[] = [
   b.eventState('fctl.spoilersArmed', FCTL, 'Ground spoilers armed', 'Yer spoiler kurulu', 'ini_spoilers_armed', { to: 'event', name: 'SPOILERS_ARM_SET' }),
   b.button('fctl.turbulenceDamper', FCTL, 'Turbulence damper', 'Türbülans sönümleyici', 'ini_turb_damper_state'),
   b.button('fctl.tillerDisconnect', FCTL, 'Tiller disconnect', 'Tiller ayırma', 'ini_tiller_disc'),
-  b.simvar('fctl.pitchTrim', FCTL, 'Pitch trim', 'Yunuslama trimi', 'derived', 'ELEVATOR TRIM POSITION', 'degrees', null, { epsilon: 0.15, evidence: 'verified' }),
+  b.simvar('fctl.pitchTrim', FCTL, 'Pitch trim', 'Yunuslama trimi', 'derived', 'ELEVATOR TRIM POSITION', 'degrees', null, { epsilon: 0.15, evidence: 'readable', note: 'Motorlar kapalı ve hidrolik basınç yokken uçak trimi oynatmadı; basınç varken denenmedi.' }),
   b.simvar('fctl.rudderTrim', FCTL, 'Rudder trim', 'Dümen trimi', 'derived', 'RUDDER TRIM PCT', 'percent over 100', null, { epsilon: 0.01, evidence: 'verified' }),
 ];
 

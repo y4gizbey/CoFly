@@ -4,8 +4,8 @@
 
 - İki gerçek simülatörle ortak uçuş denenmedi. Gerçek uçak denemeleri tek bilgisayarda, bir uçta gerçek uçak diğer uçta sahte uçak ile yapıldı.
 - AP, A/THR, LOC ve APPR'nin kurulması ve devreye girmesi denendi. LOC ve APPR yakalaması, otomatik iniş ve pas geçme denenmedi.
-- 386 kontrolün hepsi gerçek uçağa yazıldı. Bunlardan 108'i canlı oturumda iki yönde de denendi; kalanı aynı yolu kullanır ama tek tek iki yönde denenmedi.
-- Gaz kollarında, kolu CoFly oynattıktan sonra pilotun oynatması durumu için yapılan son düzeltme gerçek uçakta yalnızca olay düzeyinde doğrulandı.
+- 386 kontrolün 385'i canlı oturumda, gerçek uçak ile sahte uçak arasında iki yönde denendi ve çalıştı. Basışlarda komutun karşı uçağa ulaştığı ölçüldü; her düğmenin uçaktaki sonucu ayrıca incelenmedi.
+- Yunuslama triminin gerçek uçağa yazılması doğrulanamadı: motorlar kapalı ve hidrolik basınç yokken uçak trimi oynatmadı.
 - Kabin çağrı düğmelerinin iki uçakta da basıldığı görüldü; zil sesi dinlenmedi.
 - Uçağın konumunun gerçek simülatörde dışarıdan yönetilmesi (dondurma ve takip) denenmedi.
 - Otomatik internet bağlantısı gerçek servislerle denendi, ancak iki uç da aynı bilgisayardaydı. Farklı ağlar arasındaki NAT geçişi denenmedi.

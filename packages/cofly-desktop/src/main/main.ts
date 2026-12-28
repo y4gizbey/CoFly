@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BrowserWindow, app, clipboard, dialog, ipcMain, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import { releaseNativeNetwork } from '@cofly/engine';
 import { SPONSOR_URL } from '../shared/api.js';
 import { Controller } from './controller.js';
 import { SettingsStore } from './settings.js';
@@ -116,7 +117,7 @@ function start(): void {
     clearInterval(pulse);
     if (queued) clearTimeout(queued);
     controller.dispose();
-    setTimeout(() => app.exit(0), 500);
+    setTimeout(() => void releaseNativeNetwork().catch(() => {}).finally(() => app.exit(0)), 500);
   });
 }
 

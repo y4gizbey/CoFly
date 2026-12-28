@@ -86,6 +86,22 @@ test('motorun aldığı komut gaz kolu sanılmaz, kol olaylarından izlenir', as
   await until('iki kol da rölantide', () => [1, 2].every((n) => Math.abs((b.port.read(`engine.thrust${n}`) ?? 0) - 16.67) < 0.4));
 });
 
+test('kokpitte basılı kalmış düğmeye karşıdan gelen basış kaybolmaz', async () => {
+  const { a, b } = await pair();
+  const name = L('INI_CALL_ALL_BUTTON');
+  a.sim.latched.add(name);
+  a.sim.user(name, 1);
+  await sleep(600);
+  assert.equal(a.sim.vars.get(name), 1);
+  const writes: number[] = [];
+  const setVar = a.sim.setVar.bind(a.sim);
+  a.sim.setVar = (n, unit, value) => { if (n === name) writes.push(value); setVar(n, unit, value); };
+  b.sim.user(name, 0);
+  b.sim.user(name, 1);
+  await until('bırakıp yeniden basma', () => writes.includes(1));
+  assert.deepEqual(writes.slice(0, 2), [0, 1]);
+});
+
 test('yerdeyken iniş takımı kolu yükleme sırasında yukarı görünse de iletilmez', async () => {
   const { a, b } = await pair();
   a.sim.user(L('ini_gear_handle_status'), 0);

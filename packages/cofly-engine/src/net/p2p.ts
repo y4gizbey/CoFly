@@ -15,6 +15,11 @@ function loadModule(): Promise<DataChannelModule | null> {
   return loaded;
 }
 
+/** Süreç kapanmadan önce çağrılmalı; yerel modülün iş parçacıkları açık kalırsa kapanış sırasında bellek hatası verebilir. */
+export async function releaseNativeNetwork(): Promise<void> {
+  (await loaded)?.cleanup();
+}
+
 /** Hızlı ve sıralı iki veri kanalını tek bir çerçeve yoluna çevirir. */
 class ChannelPair {
   private channels: { fast?: DataChannel; safe?: DataChannel } = {};

@@ -85,11 +85,12 @@ for (const c of list) {
 }
 // Basışın karşıya tam bir kez ulaştığı sayılır; gerçek uçaktaki sonuç bağımsız bağlantıdan okunur.
 const reached = { real: new Map(), mock: new Map() };
+const held = new Map();
 const add = (map, name) => map.set(name, (map.get(name) ?? 0) + 1);
 const setVar = mockSim.setVar.bind(mockSim);
 mockSim.setVar = (name, unit, value) => { if (value === 1) add(reached.mock, name); setVar(name, unit, value); };
 if (buttons.length) {
-  hand.events.value = (i, v) => { if (v >= 0.5) add(reached.real, buttons[i].write.name); };
+  hand.events.value = (i, v) => { held.set(buttons[i].write.name, v >= 0.5); if (v >= 0.5) add(reached.real, buttons[i].write.name); };
   hand.watch(buttons.map((c) => ({ name: c.write.name, unit: 'number', epsilon: 0.01 })));
   await sleep(500);
 }
@@ -98,7 +99,11 @@ for (const c of buttons) {
   const [r0, m0] = [reached.real.get(name) ?? 0, reached.mock.get(name) ?? 0];
   hand.setVar(name, 'number', 1);
   const toMock = await until(() => (reached.mock.get(name) ?? 0) > m0, 2000);
-  await sleep(330);
+  // CoFly, karşıdan gelen basıştan sonraki 350 ms içinde aynı düğmeyi yankı sayar.
+  await sleep(480);
+  // Uçağın kendisi bırakmadığı düğmeleri CoFly bırakır; ikinci basış ondan sonra görülebilir.
+  await until(() => !held.get(name), 4000);
+  await sleep(100);
   const r1 = reached.real.get(name) ?? 0;
   mockSim.user(name, 1);
   const toReal = await until(() => (reached.real.get(name) ?? 0) > r1, 2000);

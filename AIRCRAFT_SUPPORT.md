@@ -4,7 +4,7 @@
 
 Uçak, SimConnect'in bildirdiği `ATCCOM.AC_MODEL_A20N.0.text` modeli ve başlığından tanınır. Denemeler simülatör sürümü 12.2.282174 üzerinde yapıldı. Kontrollerin çoğu park hâlindeyken; A/THR, LOC, iniş takımı, kabin basınç modu, yangın kolları ve gaz kolları havada denendi. Hız freni, spoiler kurma, autobrake, flap ve 1.1 ile eklenen kontroller motorlar çalışır ve hidrolik basınç varken denendi.
 
-- **Okuma ve yazma:** Gerçek uçağa yazıldı; değer yerine oturdu veya uçak komutu işledi. Düğmelerin uçuştaki sonucu bununla kanıtlanmış olmaz. 108 kontrol ayrıca canlı oturumda iki yönde denendi.
+- **Okuma ve yazma:** Gerçek uçağa yazıldı; değer yerine oturdu veya uçak komutu işledi. Düğmelerin uçuştaki sonucu bununla kanıtlanmış olmaz. 385 kontrolün hepsi canlı oturumda iki yönde denendi.
 - **Yalnızca okuma:** Değer okunuyor, yazma denenmedi.
 - **Denenmedi:** Uçağın değişken listesinde var; güvenlik veya uçuş koşulu nedeniyle denenmedi ya da tepkisi görülemedi.
 - **Yazma başarısız:** Bilinen bütün yollar denendi, uçak uygulamadı. Bu kontroller iki tarafta elle ayarlanmalı.
@@ -12,7 +12,7 @@ Uçak, SimConnect'in bildirdiği `ATCCOM.AC_MODEL_A20N.0.text` modeli ve başlı
 Tablo `node tools/aircraft-table.mjs` ile profilden üretilir.
 
 <!-- tablo -->
-Toplam 386 kontrol: 386 okuma ve yazma denendi, 0 yalnızca okuma denendi, 0 denenmedi, 0 yazma başarısız.
+Toplam 386 kontrol: 385 okuma ve yazma denendi, 1 yalnızca okuma denendi, 0 denenmedi, 0 yazma başarısız.
 
 ### electrical
 
@@ -148,7 +148,7 @@ Toplam 386 kontrol: 386 okuma ve yazma denendi, 0 yalnızca okuma denendi, 0 den
 | Yer spoiler kurulu | `L:ini_spoilers_armed` | `Olay SPOILERS_ARM_SET` | Konum | Okuma ve yazma |
 | Türbülans sönümleyici | `L:ini_turb_damper_state` | `L:ini_turb_damper_state` | Konum | Okuma ve yazma |
 | Tiller ayırma | `L:ini_tiller_disc` | `L:ini_tiller_disc` | Konum | Okuma ve yazma |
-| Yunuslama trimi | `ELEVATOR TRIM POSITION` | `ELEVATOR TRIM POSITION` | Uçuran pilottan izlenir | Okuma ve yazma |
+| Yunuslama trimi | `ELEVATOR TRIM POSITION` | `ELEVATOR TRIM POSITION` | Uçuran pilottan izlenir | Yalnızca okuma |
 | Dümen trimi | `RUDDER TRIM PCT` | `RUDDER TRIM PCT` | Uçuran pilottan izlenir | Okuma ve yazma |
 
 ### engine

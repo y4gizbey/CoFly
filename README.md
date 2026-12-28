@@ -1,7 +1,6 @@
 # CoFly
 
 [![Support CoFly](https://img.shields.io/badge/Support_CoFly-GitHub_Sponsors-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Sefflex)
-[![Son sürüm](https://img.shields.io/github/v/release/y4gizbey/CoFly?label=s%C3%BCr%C3%BCm)](https://github.com/y4gizbey/CoFly/releases/latest)
 
 Microsoft Flight Simulator 2024 için ortak kokpit uygulaması. İki pilot aynı uçağı kendi bilgisayarından uçurur: kokpit kontrolleri, gaz kolları, FCU, MCDU tuşları ve uçağın hareketi eşitlenir.
 

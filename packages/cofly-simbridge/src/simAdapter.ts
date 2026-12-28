@@ -305,6 +305,13 @@ export class SimAdapter implements SimPort {
     const state = { waiting: 0 };
     this.pulses.set(name, state);
     const fire = (): void => {
+      if (this.pulses.get(name) !== state) return;
+      if ((this.raw.get(name) ?? 0) >= 0.5) {
+        // Kokpitte basılı kalmış düğmeye yazılan 1 basış sayılmaz; önce bırakılır.
+        this.transport.setVar(name, 'number', 0);
+        setTimeout(fire, PULSE_RETRY_MS);
+        return;
+      }
       this.transport.setVar(name, 'number', 1);
       const started = this.now();
       let seen = false;

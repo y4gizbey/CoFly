@@ -4,7 +4,7 @@ import { leverToAxis } from './thrustLever.js';
 import type { RawMotion, SimTransport, TransportEvents, WatchedVar } from './transport.js';
 
 const FRAME_MS = 16;
-const MOMENTARY = /_COMMAND$|_BUTTON$|^L:PUSH_ECAM_|^L:INI_MCDU[12]_|_command$/;
+const MOMENTARY = /_COMMAND$|_BUTTON$|^L:PUSH_ECAM_|^L:INI_MCDU[12]_|_command$|_CMD$/;
 
 /**
  * Yalnızca testler ve yerel çift örnek için sahte A320neo V2. Gerçek uçakta ölçülen tepkileri taklit eder:
@@ -57,6 +57,9 @@ export class MockTransport implements SimTransport {
     this.events.loaded?.({ title, model: 'ATCCOM.AC_MODEL_A20N.0.text', version: 'mock' }, fresh);
   }
 
+  /** Uçağın kendisi bırakmadığı düğmeler. */
+  readonly latched = new Set<string>();
+
   private tick(): void {
     const now = performance.now();
     if (!this.frozen && this.motion.velZ > 0) {
@@ -73,7 +76,7 @@ export class MockTransport implements SimTransport {
     const dirty = this.dirty;
     this.dirty = new Set();
     this.watched.forEach((w, i) => { if (dirty.has(w.name)) this.events.value?.(i, this.vars.get(w.name) ?? 0); });
-    for (const name of dirty) if (MOMENTARY.test(name) && (this.vars.get(name) ?? 0) !== 0) this.react(name);
+    for (const name of dirty) if (MOMENTARY.test(name) && !this.latched.has(name) && (this.vars.get(name) ?? 0) !== 0) this.react(name);
   }
 
   /** Komut değişkeninin uçakta doğurduğu sonuç; ardından değişken sıfırlanır. */

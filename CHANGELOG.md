@@ -10,7 +10,9 @@
 - İki pilot aynı gaz kolunu aynı anda oynatınca kokpitlerin farklı kalması giderildi.
 - Kabin basınç modu doğru düğmeden okunuyor.
 - Hız ile Mach gösterimi arasında geçerken yanlış değer gönderilmesi giderildi.
-- AP 2, otopilot kiplerinin durumu, master warning, kabin çağrıları, APU start ve yangın kolları gerçek uçakta iki yönde denendi.
+- Kokpitte basılı kalan düğmelere (ECAM RCL, ALL, T.O CONFIG, kabin çağrıları) karşı pilotun basışı artık işliyor.
+- 386 kontrolün 385'i gerçek uçakta iki yönde denendi. Yunuslama trimi motorlar kapalıyken doğrulanamadı.
+- Doğrudan bağlantıdan sonra uygulama kapanırken görülen bellek hatasına karşı ağ modülü artık düzgün kapatılıyor.
 - Hakkında bölümüne "Support CoFly" butonu eklendi.
 
 ## 1.1.0
