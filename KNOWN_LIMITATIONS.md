@@ -2,13 +2,13 @@
 
 ## Henüz kanıtlanmayanlar
 
-- İki gerçek simülatörle ortak uçuşu geliştiriciler denedi. Aşağıdaki kontrol sayıları ise tek bilgisayarda, bir uçta gerçek uçak diğer uçta sahte uçak ile yapılan ölçümlerden gelir.
+- İki gerçek simülatörle ve farklı ağlar üzerinden ortak uçuşu geliştiriciler denedi. Aşağıdaki kontrol sayıları ise tek bilgisayarda, bir uçta gerçek uçak diğer uçta sahte uçak ile yapılan ölçümlerden gelir.
 - AP, A/THR, LOC ve APPR'nin kurulması ve devreye girmesi denendi. LOC ve APPR yakalaması, otomatik iniş ve pas geçme denenmedi.
 - 386 kontrolün 385'i canlı oturumda, gerçek uçak ile sahte uçak arasında iki yönde denendi ve çalıştı. Basışlarda komutun karşı uçağa ulaştığı ölçüldü; her düğmenin uçaktaki sonucu ayrıca incelenmedi.
 - Yunuslama triminin gerçek uçağa yazılması doğrulanamadı: motorlar kapalı ve hidrolik basınç yokken uçak trimi oynatmadı.
 - Kabin çağrı düğmelerinin iki uçakta da basıldığı görüldü; zil sesi dinlenmedi.
 - Uçağın konumunun gerçek simülatörde dışarıdan yönetilmesi (dondurma ve takip) denenmedi.
-- Otomatik internet bağlantısı gerçek servislerle denendi, ancak iki uç da aynı bilgisayardaydı. Farklı ağlar arasındaki NAT geçişi denenmedi.
+- Otomatik internet bağlantısını geliştiriciler farklı ağlar üzerinden denedi. Her ağ ve modem türünde çalışacağı garanti edilemez.
 - Ditching, tahliye seçici ve FADEC yer gücü gibi düğmelerde yalnızca konumun yerine oturduğu görüldü; uçuştaki etkileri denenmedi.
 
 ## Uçağın izin vermedikleri
