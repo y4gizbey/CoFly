@@ -1,97 +1,53 @@
-<div align="center">
+# CoFly
 
-# ✈️ CoFly
+[![Support CoFly](https://img.shields.io/badge/Support_CoFly-GitHub_Sponsors-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Sefflex)
+[![Son sürüm](https://img.shields.io/github/v/release/y4gizbey/CoFly?label=s%C3%BCr%C3%BCm)](https://github.com/y4gizbey/CoFly/releases/latest)
 
-**Microsoft Flight Simulator 2020 & 2024 için Yeni Nesil Shared Cockpit (Paylaşımlı Kokpit) Platformu**
+Microsoft Flight Simulator 2024 için ortak kokpit uygulaması. İki pilot aynı uçağı kendi bilgisayarından uçurur: kokpit kontrolleri, gaz kolları, FCU, MCDU tuşları ve uçağın hareketi eşitlenir.
 
-[![Protokol](https://img.shields.io/badge/Protocol-COFLY%2F1.0-06b6d4?style=for-the-badge)](#mimari)
-[![Simülatör](https://img.shields.io/badge/MSFS-2020%20%26%202024-2563eb?style=for-the-badge)](#özellikler)
-[![Platform](https://img.shields.io/badge/Windows-x64%20Desktop-10b981?style=for-the-badge)](#hızlı-kurulum--çalıştırma)
+Desteklenen uçak: MSFS 2024 ile gelen **iniBuilds Airbus A320neo V2**. FlyByWire A32NX ve diğer uçaklar desteklenmez.
 
-*Hibrit P2P + Relay ağ mimarisi, Echo-Loop korumalı çift yönlü kokpit senkronizasyonu, SimBrief + MCDU entegrasyonu, sesli kokpit telsizi ve MSFS 2024 `Shift + C` karakter görünümü tek uygulamada.*
+> Eşitleme gerçek uçakta, tek bilgisayarda denendi. İki gerçek simülatörle birlikte uçuş ve farklı ağlar arasında bağlantı henüz denenmedi. Ayrıntılar: [Bilinen sınırlar](KNOWN_LIMITATIONS.md).
 
-</div>
+## Kullanım
 
----
+1. İki pilot da [son sürümü indirip](https://github.com/y4gizbey/CoFly/releases/latest) [kurar](INSTALLATION.md) ve A320neo V2'yi aynı yerde, aynı durumda yükler.
+2. Biri **Oturum oluştur** der ve 11 karakterlik katılma kodunu diğerine iletir.
+3. Diğeri kodu girip katılır. Kokpiti, oturumu açanın kokpitine eşitlenir.
+4. Oturumu açan pilot iki gaz kolunu bir kez oynatır. Uçak kolun yerini bildirmediği için CoFly onu ilk hareketten sonra bilir.
 
-## 🚀 Öne Çıkan Özellikler
+Oturumu açan Kaptan'dır ve uçuş kontrolü onda başlar. İki pilot da düğmeleri kullanabilir. Uçağın hareketini her an tek pilot belirler; kontrol Panel sayfasından devredilir.
 
-- **🔗 Bağlantı Sorunlarına Kesin Çözüm (Hibrit P2P + CoFly Relay):**
-  CGNAT ve katı NAT engellerine takılmaz. Önce düşük gecikmeli **WebRTC P2P DataChannel** bağlantısı dener; kurulamazsa sıfır kesintiyle gömülü/uzak **CoFly Relay** WebSocket sunucusu üzerinden devam eder. 6 haneli oda koduyla tek tıkla katılım, otomatik yeniden bağlanma (*Auto-Reconnect*) ve kopma anında tüm kokpiti tek pakette eşitleyen **State Snapshot** mekanizması içerir.
-- **🛡️ Sıfır Echo-Loop & Tam Kokpit Tuş Senkronizasyonu:**
-  Her kokpit olayına kaynak kimliği (`originId`), monotonik sıra numarası (`seq`) ve zaman damgası ekleyen **`EchoLoopGuard`** motoru ile düğmelerin iki pilot arasında sonsuz döngüye girmesi engellenir. MSFS 2020 (SU13+) ve MSFS 2024 **`InputEvents` API** + `SimVar` desteğiyle uçaktaki tüm kokpit düğmeleri (Overhead, Glareshield, Pedestal, Işıklar, Motor Master) otomatik keşfedilir.
-- **🕹️ Çift Yönlü Gaz Kolları & Pürüzsüz Kontrol Devri (Control Handover):**
-  Kaptan veya Yardımcı Pilot gaz kolunu (`REV / IDLE / CLB / FLX-MCT / TOGA`), Flap, Spoiler, İniş Takımı veya Park Frenini hareket ettirdiğinde **her iki kokpitte de fiziksel kollar aynı anda hareket eder**. Uçuş kontrolü (PF ↔ PM) devredilirken **`ControlHandoverInterpolator`** (`easeInOutCubic`, 600ms) ani sıçramaları önler.
-- **🧭 Otomatik Pilot (FCU / MCP) Senkronizasyonu:**
-  `AP1`, `FD`, `A/THR`, `SPD`, `HDG`, `ALT`, `V/S`, `LOC` ve `APPR` modları her iki pilotta milimetrik senkronize çalışır.
-- **📋 SimBrief & Paylaşımlı İnteraktif MCDU / FMS:**
-  SimBrief Kullanıcı Adı veya Pilot ID girildiğinde resmi OFP uçuş planı (Kalkış/Varış, Pist, Rota, Waypointler, Cruise FL, Cost Index, ZFW, Block Fuel) çekilir ve her iki pilotun **MCDU (`INIT`, `F-PLN`, `PERF`, `RAD NAV`, `FUEL PRED`)** ekranına anında yüklenir.
-- **💺 Otomatik Kaptan / Yardımcı Pilot Koltuk & Karakter Görünümü:**
-  - Odayı kuran **Kaptan Pilot** otomatik olarak **Sol Koltukta**, odaya katılan **Yardımcı Pilot** otomatik olarak **Sağ Koltukta** başlar.
-  - Kokpit içi pilot karakter görünürlüğü otomatik aktif edilir.
-  - **MSFS 2024 `Shift + C` Walkaround Desteği:** Uçak dışına yürüyüşe çıkıldığında pilotların dünya koordinatları senkronize edilir ve diğer pilotta gerçek zamanlı 3D karakter olarak gösterilir.
-- **📻 VHF Telsizler (COM1/COM2/Squawk) & Sesli Kokpit İnterkomu:**
-  VATSIM / IVAO uyumlu `COM1`, `COM2` (`Active ↔ Standby` swap), `TX/RX` ve `Transponder (Squawk)` senkronizasyonu + **`V`** tuşuyla gerçek havacılık telsiz klik tonlu WebRTC sesli kokpit interkomu.
-- **📂 Otomatik MSFS `Community` Algılama ve Kurulum:**
-  Uygulama açılışında MSFS 2020 ve MSFS 2024 (Microsoft Store, Steam ve özel diskler) `UserCfg.opt` üzerinden `Community` klasörünü otomatik tespit eder ve `cofly-wasm-bridge` paketini kurar.
+Aynı ağda da internet üzerinden de katılma kodu yeterlidir; port yönlendirme ve sunucu kurulumu gerekmez. CoFly önce doğrudan bağlantı kurar, olmazsa oturumu açanın bilgisayarında bir yedek sunucu başlatır. Ayrıntılar: [Bağlantı](KNOWN_LIMITATIONS.md#bağlantı).
 
----
+## Geliştirme
 
-## 🏗️ Mimari ve Proje Yapısı
+Windows 10/11 x64 ve Node.js 24 gerekir.
 
-```text
-CoFly/
-├── packages/
-│   ├── cofly-protocol/    # COFLY/1.0 protokol şemaları, EchoLoopGuard, ControlHandoverInterpolator, StateSnapshot
-│   ├── cofly-relay/       # Düşük gecikmeli CoFly Relay WebSocket sunucusu, oda & P2P signaling yönetimi
-│   ├── cofly-simbridge/   # Yerel Mock MSFS simülatör motoru ve Airbus / Boeing / GA uçak profilleri
-│   └── cofly-desktop/     # Electron + React + Vite masaüstü uygulaması & gerçek node-simconnect köprüsü
-├── wasm/
-│   └── cofly-wasm-bridge/ # MSFS 2020 & 2024 Community WASM köprüsü (C++20, InputEvent API + RPN + Interpolation)
-├── profiles/              # JSON uçak senkronizasyon profilleri
-└── scripts/               # Yerel geliştirme ve otomatik MSFS Community kurulum betikleri
-```
-
----
-
-## ⚡ Hızlı Kurulum & Çalıştırma
-
-### Gereksinimler
-- **Node.js** `v20+` ve **npm** `v10+`
-- **Windows 10 / 11 (x64)** (MSFS 2020 veya MSFS 2024 ile gerçek uçuş için)
-
-### 1. Bağımlılıkları Kur ve Test Et
-```bash
-git clone https://github.com/y4gizbey/CoFly.git
-cd CoFly
+```powershell
 npm install
 npm run build
 npm test
+npm run test:ui -w @cofly/desktop
+npm run dev:pair
+npm run package:win
 ```
 
-### 2. Geliştirme Modunda Çalıştır (Relay + Masaüstü Arayüzü)
-```bash
-npm run dev:local
-```
-- **CoFly Relay:** `ws://localhost:8787` (`http://localhost:8787/health`)
-- **CoFly Arayüzü:** `http://127.0.0.1:5173`
+`dev:pair`, MSFS gerektirmeden sahte uçaklı iki pencere açar. `package:win`, `release/CoFly-Setup-x64.exe` dosyasını üretir; imzalama için [INSTALLATION.md](INSTALLATION.md#kod-imzalama).
 
-### 3. Tek Dosya `CoFly.exe` Windows Uygulamasını Derle
-```bash
-npm --workspace=@cofly/desktop run package:win
-```
-Derlenen taşınabilir `.exe` dosyası `release/CoFly-0.2.0-Win64.exe` konumunda oluşturulur.
+## Geliştiriciler
 
----
+- Yağız Efe Ağcahan
+- Rahmi Çınar Sarı
+- Emir Kaya
 
-## 🧑‍✈️ Arkadaşınla Uçuş Rehberi (3 Adım)
+## Dokümanlar
 
-1. İkiniz de **MSFS 2020 / 2024**'ü ve **`CoFly.exe`** uygulamasını açın, aynı uçağı ve kapıyı/pisti seçin. (`CoFly.exe` açılırken `Community\cofly-wasm-bridge` klasörünü otomatik kuracaktır.)
-2. **Kaptan Pilot:** Uygulamada **"Oda Kur — Kaptan Koltuğunda Başla"** butonuna basar. Ekranda görünen `ws://<IP>:8787` sunucu adresini ve **6 haneli Oda Kodunu** arkadaşına gönderir *(farklı ağlardaysanız Tailscale / Radmin VPN / ZeroTier IP'sini kullanabilir veya `8787` TCP portunu yönlendirebilirsiniz)*.
-3. **Yardımcı Pilot:** Üst bardan **"Arkadaşına Bağlan"** modunu seçer, Kaptan'ın `ws://<IP>:8787` adresini ve **6 haneli Oda Kodunu** girip **"Sağ Koltuğa Katıl"** butonuna basar — otomatik olarak Yardımcı Pilot koltuğunda başlar ve tüm kokpit anında eşitlenir!
+- [Kurulum](INSTALLATION.md)
+- [Desteklenen kontroller](AIRCRAFT_SUPPORT.md)
+- [Bilinen sınırlar](KNOWN_LIMITATIONS.md)
+- [Değişiklikler](CHANGELOG.md)
 
----
+## Destek
 
-## 📄 Lisans
-
-Bu proje **CoFly** ekibi tarafından geliştirilmektedir. İyi uçuşlar! ✈️
+CoFly ücretsizdir. Geliştirmeye katkıda bulunmak istersen [GitHub Sponsors](https://github.com/sponsors/Sefflex) üzerinden destek olabilirsin.

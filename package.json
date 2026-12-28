@@ -1,17 +1,19 @@
 {
   "name": "cofly",
-  "version": "0.1.0",
+  "version": "1.1.1",
   "private": true,
-  "description": "CoFly - Modern MSFS 2020 & MSFS 2024 Shared Cockpit Platform",
+  "description": "CoFly - Shared cockpit for Microsoft Flight Simulator 2024",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "dev:relay": "npm --workspace=@cofly/relay run dev",
-    "dev:desktop": "npm --workspace=@cofly/desktop run dev",
-    "dev:local": "node scripts/dev-local.mjs",
-    "build": "npm --workspace=@cofly/protocol run build && npm --workspace=@cofly/relay run build && npm --workspace=@cofly/simbridge run build && npm --workspace=@cofly/desktop run build",
-    "test": "npm --workspace=@cofly/protocol run test && npm --workspace=@cofly/relay run test"
+    "build:libs": "npm run build -w @cofly/protocol && npm run build -w @cofly/relay && npm run build -w @cofly/engine && npm run build -w @cofly/simbridge",
+    "build": "npm run build:libs && npm run build -w @cofly/desktop",
+    "test": "npm test -w @cofly/protocol && npm test -w @cofly/relay && npm test -w @cofly/simbridge && npm test -w @cofly/desktop",
+    "relay": "npm start -w @cofly/relay",
+    "dev": "npm run build:libs && npm run dev -w @cofly/desktop",
+    "dev:pair": "npm run build:libs && npm run dev:pair -w @cofly/desktop",
+    "package:win": "npm run build:libs && npm run package:win -w @cofly/desktop"
   },
   "devDependencies": {
     "tsx": "^4.19.2",

@@ -1,0 +1,30 @@
+{
+  "name": "@cofly/engine",
+  "version": "1.1.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@cofly/protocol": "*",
+    "@noble/curves": "^1.9.8",
+    "node-datachannel": "^0.33.7",
+    "ssh2": "^2.0.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@cofly/relay": "*",
+    "@types/ssh2": "^1.15.6",
+    "@types/ws": "^8.5.13"
+  }
+}

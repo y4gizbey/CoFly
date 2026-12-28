@@ -1,89 +1,105 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {
-  EchoLoopGuard,
-  ControlHandoverInterpolator,
-  CockpitStateStore,
-  createDefaultControls,
+  ClientHandshake, FrameCipher, HostHandshake, acceptLink, createJoinCode, decodePose, deriveAuthKey, encodePose, formatJoinCode,
+  memoryChannelPair, openLink, parseHostMessage, parseJoinCode, parsePeerMessage, type Pose, type SecureLink,
 } from './index.js';
 
-test('EchoLoopGuard blocks self-origin and suppresses immediate echo', () => {
-  const guard = new EchoLoopGuard('pilot-1', { suppressionWindowMs: 300 });
+const pose: Pose = {
+  epoch: 3, seq: 9, time: 1234.5, lat: 40.9769, lon: 28.8146, altFt: 163, aglFt: 0, pitchDeg: -1, bankDeg: 0.5, headingDeg: 174,
+  velX: 0, velY: 0, velZ: 12, rotX: 0, rotY: 0.01, rotZ: 0, elevator: 0.1, aileron: 0, rudder: 0, onGround: true,
+};
 
-  // Kendi olayını reddetmeli
-  const selfAccepted = guard.shouldAcceptRemoteEvent(
-    {
-      eventId: 'e1',
-      originId: 'pilot-1',
-      seq: 1,
-      timestampMs: 1000,
-      layer: 'A',
-      varName: 'A:AUTOPILOT MASTER',
-      value: true,
-    },
-    1000
-  );
-  assert.equal(selfAccepted, false);
+function seeded(seed: number): () => number {
+  let s = seed;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
+}
 
-  // Uzaktan gelen geçerli olayı kabul etmeli
-  const remoteAccepted = guard.shouldAcceptRemoteEvent(
-    {
-      eventId: 'e2',
-      originId: 'copilot-2',
-      seq: 1,
-      timestampMs: 1010,
-      layer: 'A',
-      varName: 'A:AUTOPILOT MASTER',
-      value: true,
-    },
-    1010
-  );
-  assert.equal(remoteAccepted, true);
-
-  // 50ms sonra simülatörden aynı değer okunursa echo olarak bastırılmalı
-  assert.equal(guard.shouldBroadcastLocalChange('A:AUTOPILOT MASTER', true, 1060), false);
-
-  // Kullanıcı 80ms sonra gerçekten kapattıysa (false) bastırmadan yayınlamalı
-  assert.equal(guard.shouldBroadcastLocalChange('A:AUTOPILOT MASTER', false, 1090), true);
+test('katılma kodu biçimlenir ve geri okunur', () => {
+  const code = createJoinCode();
+  assert.deepEqual(parseJoinCode(formatJoinCode(code).toLowerCase()), code);
+  assert.equal(parseJoinCode('ABCD-0OI-1234'), null);
+  assert.equal(parseJoinCode('ABCD'), null);
 });
 
-test('ControlHandoverInterpolator smoothly interpolates throttle and trim', () => {
-  const interpolator = new ControlHandoverInterpolator();
-  const from = { ...createDefaultControls(), throttle1: 0.2, elevatorTrim: -0.2 };
-  const target = { ...createDefaultControls(), throttle1: 0.8, elevatorTrim: 0.4 };
-
-  interpolator.start('ho-1', from, target, 600, 1000);
-
-  const mid = interpolator.sample(1300);
-  assert.ok(mid);
-  assert.equal(mid.done, false);
-  assert.ok(Math.abs(mid.controls.throttle1 - 0.5) < 0.01);
-  assert.ok(Math.abs(mid.controls.elevatorTrim - 0.1) < 0.01);
-
-  const end = interpolator.sample(1600);
-  assert.ok(end);
-  assert.equal(end.done, true);
-  assert.equal(end.controls.throttle1, 0.8);
-  assert.equal(end.controls.elevatorTrim, 0.4);
+test('yanlış kod el sıkışmasında reddedilir', async () => {
+  const good = await deriveAuthKey({ locator: 'ABCD', secret: 'AAAAAAA' });
+  const bad = await deriveAuthKey({ locator: 'ABCD', secret: 'AAAAAAB' });
+  const [a, b] = memoryChannelPair();
+  const results = await Promise.allSettled([acceptLink(a, good), openLink(b, bad)]);
+  for (const r of results) {
+    assert.equal(r.status, 'rejected');
+    assert.equal((r as PromiseRejectedResult).reason.reason, 'code');
+  }
 });
 
-test('CockpitStateStore creates and restores complete state snapshot', () => {
-  const storeA = new CockpitStateStore('CF1234', 'msfs-c172-g1000', 'pilot-1');
-  storeA.applyEvent({
-    eventId: 'ev-1',
-    originId: 'pilot-1',
-    seq: 1,
-    timestampMs: 2000,
-    layer: 'A',
-    varName: 'A:LIGHT LANDING',
-    value: true,
-  });
+test('farklı ana protokol sürümü anlaşılır biçimde reddedilir', async () => {
+  const key = await deriveAuthKey({ locator: 'ABCD', secret: 'AAAAAAA' });
+  const client = new ClientHandshake(key);
+  const hello = Uint8Array.from(client.hello);
+  hello[1] = 9;
+  const step = new HostHandshake(key).consume(hello);
+  assert.equal(step.error?.reason, 'version');
+  assert.equal(client.consume(step.reply!).error?.reason, 'version');
+});
 
-  const snap = storeA.createSnapshot(2050);
-  const storeB = new CockpitStateStore('', '', '');
-  storeB.applySnapshot(snap);
+test('şifreleyici tekrar edilen ve değiştirilen çerçeveyi reddeder', () => {
+  const k1 = Buffer.alloc(32, 1);
+  const k2 = Buffer.alloc(32, 2);
+  const a = new FrameCipher({ send: k1, receive: k2 });
+  const b = new FrameCipher({ send: k2, receive: k1 });
+  const first = a.seal(Buffer.from('bir'));
+  const second = a.seal(Buffer.from('iki'));
+  assert.equal(b.unseal(second)?.toString(), 'iki');
+  assert.equal(b.unseal(first)?.toString(), 'bir');
+  assert.equal(b.unseal(first), null);
+  const tampered = a.seal(Buffer.from('uc'));
+  tampered[10] ^= 1;
+  assert.equal(b.unseal(tampered), null);
+});
 
-  const snapB = storeB.createSnapshot(2100);
-  assert.equal(snapB.roomCode, 'CF1234');
-  assert.equal(snapB.variables['A:LIGHT LANDING']?.value, true);
+test('poz kodlaması değerleri korur, imkânsız değerleri eler', () => {
+  const out = decodePose(encodePose(pose))!;
+  assert.equal(out.lat, pose.lat);
+  assert.equal(out.lon, pose.lon);
+  assert.ok(Math.abs(out.rotY - 0.01) < 1e-6);
+  assert.equal(decodePose(encodePose({ ...pose, lat: 120 })), null);
+  assert.equal(decodePose(encodePose({ ...pose, velZ: Number.NaN })), null);
+  assert.equal(decodePose(Buffer.alloc(3)), null);
+});
+
+test('geçersiz mesajlar ayrıştırılmaz', () => {
+  const enc = (v: unknown): Buffer => Buffer.from(JSON.stringify(v));
+  assert.ok(parsePeerMessage(enc({ t: 'set', id: 'elec.bat1', v: 1, n: 1 })));
+  assert.equal(parsePeerMessage(enc({ t: 'set', id: 'elec.bat1', v: null, n: 1 })), null);
+  assert.equal(parsePeerMessage(enc({ t: '__proto__' })), null);
+  assert.equal(parsePeerMessage(enc({ t: 'welcome' })), null);
+  assert.equal(parseHostMessage(Buffer.from('{bozuk')), null);
+});
+
+test('yüzde 20 kayıp, yineleme ve sıra bozulmasında kritik mesajlar eksiksiz ve sıralı gelir', async () => {
+  const key = await deriveAuthKey({ locator: 'ABCD', secret: 'AAAAAAA' });
+  let lossy = false;
+  const random = seeded(7);
+  // El sıkışması güvenilir taşıyıcıda yapılır; kayıp, bağlantı kurulduktan sonra başlar.
+  const network = { delayMs: 15, jitterMs: 25, get loss() { return lossy ? 0.2 : 0; }, get duplicate() { return lossy ? 0.05 : 0; }, random };
+  const [a, b] = memoryChannelPair(network);
+  const [host, client]: SecureLink[] = await Promise.all([acceptLink(a, key), openLink(b, key)]);
+  lossy = true;
+  const got: number[] = [];
+  let big = 0;
+  client.onReliable = (m) => {
+    const v = JSON.parse(m.toString()) as { i?: number; big?: string };
+    if (v.big) big = v.big.length;
+    else got.push(v.i!);
+  };
+  for (let i = 0; i < 300; i++) host.send({ i });
+  host.send({ big: 'x'.repeat(200_000) });
+  const deadline = Date.now() + 15000;
+  while (big === 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(got, Array.from({ length: 300 }, (_, i) => i));
+  assert.equal(big, 200_000);
+  assert.ok(host.quality.retransmits > 0);
+  host.close();
+  client.close();
 });

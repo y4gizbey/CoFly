@@ -1,20 +1,17 @@
 {
   "name": "@cofly/relay",
-  "version": "0.1.0",
+  "version": "1.1.1",
+  "private": true,
   "type": "module",
-  "main": "./dist/index.js",
+  "main": "./dist/relayServer.js",
+  "types": "./dist/relayServer.d.ts",
+  "exports": { ".": { "import": "./dist/relayServer.js", "types": "./dist/relayServer.d.ts" } },
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "node dist/index.js",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
     "build": "tsc -p tsconfig.json",
-    "test": "tsx --test src/relay.test.ts"
+    "test": "tsx --test src/*.test.ts"
   },
-  "dependencies": {
-    "@cofly/protocol": "*",
-    "ws": "^8.18.0"
-  },
-  "devDependencies": {
-    "@types/node": "^22.10.2",
-    "@types/ws": "^8.5.13"
-  }
+  "dependencies": { "@cofly/protocol": "*", "ws": "^8.18.0" },
+  "devDependencies": { "@types/node": "^22.10.2", "@types/ws": "^8.5.13" }
 }

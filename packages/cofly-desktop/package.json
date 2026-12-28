@@ -1,61 +1,105 @@
 {
   "name": "@cofly/desktop",
-  "version": "0.2.0",
-  "description": "CoFly - Modern MSFS 2020 & MSFS 2024 Shared Cockpit Desktop App",
-  "author": "CoFly Team",
+  "productName": "CoFly",
+  "version": "1.1.1",
+  "description": "CoFly - Shared cockpit for Microsoft Flight Simulator 2024",
+  "author": "Yağız Efe Ağcahan, Rahmi Çınar Sarı, Emir Kaya",
   "private": true,
   "type": "module",
-  "main": "electron/main.cjs",
+  "main": "app/main.mjs",
   "scripts": {
-    "dev": "vite --port 5173",
-    "build": "tsc -p tsconfig.json && vite build",
-    "preview": "vite preview --port 5173",
-    "electron:dev": "electron .",
-    "package:win": "npm run build && electron-builder --win portable --x64"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:main": "node scripts/build-main.mjs",
+    "build": "npm run typecheck && npm run build:main && vite build",
+    "dev": "npm run build:main && vite build && electron .",
+    "dev:pair": "npm run build:main && vite build && node scripts/dev-pair.mjs",
+    "test": "tsx --test src/main/*.test.ts",
+    "package:win": "npm run build && node scripts/package.mjs",
+    "test:ui": "tsx --test src/e2e.test.ts",
+    "assets": "electron scripts/render-assets.cjs"
+  },
+  "dependencies": {
+    "node-datachannel": "^0.33.7"
+  },
+  "devDependencies": {
+    "@cofly/engine": "*",
+    "@cofly/protocol": "*",
+    "@cofly/simbridge": "*",
+    "@fontsource/b612-mono": "^5.2.8",
+    "@fontsource/barlow": "^5.2.8",
+    "@fontsource/barlow-semi-condensed": "^5.2.7",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^0.468.0",
+    "playwright-core": "^1.66.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^6.4.0",
+    "@cofly/relay": "*"
   },
   "build": {
     "appId": "aero.cofly.desktop",
     "productName": "CoFly",
-    "electronVersion": "35.7.5",
+    "electronVersion": "45.8.2",
+    "npmRebuild": false,
     "directories": {
-      "output": "../../release"
+      "output": "../../release",
+      "buildResources": "build"
     },
     "files": [
-      "dist/**/*",
-      "electron/**/*",
+      "app/**/*",
       "package.json"
     ],
-    "extraResources": [
-      {
-        "from": "../../wasm/cofly-wasm-bridge",
-        "to": "cofly-wasm-bridge"
-      }
+    "asar": true,
+    "electronLanguages": [
+      "en-US",
+      "tr"
     ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "enableCookieEncryption": true
+    },
     "win": {
       "target": [
         {
-          "target": "portable",
-          "arch": ["x64"]
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
         }
       ],
-      "artifactName": "CoFly-${version}-Win64.exe"
-    }
-  },
-  "dependencies": {
-    "@cofly/protocol": "*",
-    "@cofly/simbridge": "*",
-    "lucide-react": "^0.468.0",
-    "node-simconnect": "^4.2.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "ws": "^8.18.0"
-  },
-  "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "electron": "35.7.5",
-    "electron-builder": "^26.0.12",
-    "vite": "^6.0.3"
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "CoFly-Setup-x64.${ext}",
+      "include": "build/installer.nsh",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerLanguages": [
+        "en_US",
+        "tr_TR"
+      ],
+      "displayLanguageSelector": false,
+      "differentialPackage": false
+    },
+    "publish": null,
+    "compression": "normal"
   }
 }

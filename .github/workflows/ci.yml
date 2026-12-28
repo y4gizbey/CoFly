@@ -1,29 +1,29 @@
-name: CoFly Build & Test
+name: CoFly
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-test:
+  test:
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
-      - name: Checkout CoFly
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Build All Workspaces
-        run: npm run build
-
-      - name: Run Protocol & Relay Tests
-        run: npm test
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:ui -w @cofly/desktop
+      - run: npm run package:win -w @cofly/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoFly-Setup-x64
+          path: release/CoFly-Setup-x64.exe
