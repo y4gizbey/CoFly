@@ -14,6 +14,7 @@
 - 386 kontrolün 385'i gerçek uçakta iki yönde denendi. Yunuslama trimi motorlar kapalıyken doğrulanamadı.
 - Doğrudan bağlantıdan sonra uygulama kapanırken görülen bellek hatasına karşı ağ modülü artık düzgün kapatılıyor.
 - Hakkında bölümüne "Support CoFly" butonu eklendi.
+- CoFly artık MIT lisanslı. Kullanılan paketlerin lisansları kurulumla birlikte gelir.
 - Kaynaktan çalıştırılan pencerede de CoFly ikonu görünüyor.
 
 ## 1.1.0

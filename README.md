@@ -50,3 +50,9 @@ npm run package:win
 ## Destek
 
 CoFly ücretsizdir. Geliştirmeye katkıda bulunmak istersen [GitHub Sponsors](https://github.com/sponsors/Sefflex) üzerinden destek olabilirsin.
+
+## Lisans
+
+[MIT](LICENSE). Kullanılan paketlerin lisansları: [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+CoFly bağımsız bir eklentidir; Microsoft, Asobo Studio, iniBuilds veya Airbus ile bağlantısı yoktur.

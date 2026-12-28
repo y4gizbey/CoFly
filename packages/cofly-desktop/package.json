@@ -54,6 +54,16 @@
       "app/**/*",
       "package.json"
     ],
+    "extraFiles": [
+      {
+        "from": "../../LICENSE",
+        "to": "LICENSE.CoFly.txt"
+      },
+      {
+        "from": "../../THIRD_PARTY_NOTICES.txt",
+        "to": "THIRD_PARTY_NOTICES.txt"
+      }
+    ],
     "asar": true,
     "electronLanguages": [
       "en-US",
