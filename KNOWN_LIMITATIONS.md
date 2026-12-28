@@ -2,7 +2,7 @@
 
 ## Henüz kanıtlanmayanlar
 
-- İki gerçek simülatörle ortak uçuş denenmedi. Gerçek uçak denemeleri tek bilgisayarda, bir uçta gerçek uçak diğer uçta sahte uçak ile yapıldı.
+- İki gerçek simülatörle ortak uçuşu geliştiriciler denedi. Aşağıdaki kontrol sayıları ise tek bilgisayarda, bir uçta gerçek uçak diğer uçta sahte uçak ile yapılan ölçümlerden gelir.
 - AP, A/THR, LOC ve APPR'nin kurulması ve devreye girmesi denendi. LOC ve APPR yakalaması, otomatik iniş ve pas geçme denenmedi.
 - 386 kontrolün 385'i canlı oturumda, gerçek uçak ile sahte uçak arasında iki yönde denendi ve çalıştı. Basışlarda komutun karşı uçağa ulaştığı ölçüldü; her düğmenin uçaktaki sonucu ayrıca incelenmedi.
 - Yunuslama triminin gerçek uçağa yazılması doğrulanamadı: motorlar kapalı ve hidrolik basınç yokken uçak trimi oynatmadı.

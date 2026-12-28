@@ -6,7 +6,7 @@ Microsoft Flight Simulator 2024 için ortak kokpit uygulaması. İki pilot aynı
 
 Desteklenen uçak: MSFS 2024 ile gelen **iniBuilds Airbus A320neo V2**. FlyByWire A32NX ve diğer uçaklar desteklenmez.
 
-> Eşitleme gerçek uçakta, tek bilgisayarda denendi. İki gerçek simülatörle birlikte uçuş ve farklı ağlar arasında bağlantı henüz denenmedi. Ayrıntılar: [Bilinen sınırlar](KNOWN_LIMITATIONS.md).
+> Geliştiriciler iki gerçek simülatörle birlikte uçuşu denedi. Farklı ağlar arasında bağlantı henüz denenmedi. Ayrıntılar: [Bilinen sınırlar](KNOWN_LIMITATIONS.md).
 
 ## Kullanım
 

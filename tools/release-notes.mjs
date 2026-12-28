@@ -20,7 +20,7 @@ Kurulum dosyası imzalı değildir; Windows SmartScreen uyarı gösterebilir.
 
 ## Bilinen sınırlar
 
-İki gerçek simülatörle ortak uçuş ve farklı ağlar arasındaki bağlantı henüz denenmedi. [Tam liste](${docs}/KNOWN_LIMITATIONS.md), [desteklenen kontroller](${docs}/AIRCRAFT_SUPPORT.md)
+Geliştiriciler iki gerçek simülatörle ortak uçuşu denedi. Farklı ağlar arasındaki bağlantı henüz denenmedi. [Tam liste](${docs}/KNOWN_LIMITATIONS.md), [desteklenen kontroller](${docs}/AIRCRAFT_SUPPORT.md)
 
 SHA-256: \`${hash}\`
 `);
