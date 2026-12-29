@@ -248,8 +248,10 @@ async function sha256Of(file: string): Promise<string> {
 export function signatureOf(file: string): Promise<Signature> {
   const script = '$s = Get-AuthenticodeSignature -LiteralPath $env:COFLY_FILE; [Console]::OutputEncoding = [Text.Encoding]::UTF8; "$($s.Status)|$($s.SignerCertificate.Subject)"';
   const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  // PowerShell 7'den açılan süreçler onun modül yolunu devralır; Windows PowerShell o modülleri yükleyemez ve imzayı okuyamaz.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PSMODULEPATH'));
   return new Promise((resolve, reject) => {
-    execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, COFLY_FILE: file }, windowsHide: true, timeout: 60_000 }, (error, stdout) => {
+    execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...env, COFLY_FILE: file }, windowsHide: true, timeout: 60_000 }, (error, stdout) => {
       const [status, ...publisher] = stdout.trim().split('|');
       if (error || !status) reject(new UpdateError('update.badSignature'));
       else resolve({ status, publisher: publisher.join('|') || null });

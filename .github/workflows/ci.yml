@@ -24,7 +24,7 @@ jobs:
       - run: |
           npm test 2>&1 | Tee-Object -FilePath test.log
           $code = $LASTEXITCODE
-          if ($code) { Select-String -Path test.log -Pattern '✖|AssertionError|beklenen durum|^\s+(actual|expected):' -Encoding utf8 | Select-Object -Unique -First 12 | ForEach-Object { "::error::$($_.Line.Trim())" } }
+          if ($code) { Select-String -Path test.log -Pattern '✖|\w*Error\b.*:|beklenen durum|^\s+(actual|expected):' -Encoding utf8 | Select-Object -Unique -First 12 | ForEach-Object { "::error::$($_.Line.Trim())" } }
           exit $code
       - run: npm run test:ui -w @cofly/desktop
       - run: npm run package:win -w @cofly/desktop
