@@ -20,7 +20,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test
+      # Günlükler oturum ister; başarısız testlerin adı ve nedeni iş özetinde de görünür.
+      - run: |
+          npm test 2>&1 | Tee-Object -FilePath test.log
+          $code = $LASTEXITCODE
+          if ($code) { Select-String -Path test.log -Pattern '✖|AssertionError|beklenen durum|^\s+(actual|expected):' -Encoding utf8 | Select-Object -Unique -First 12 | ForEach-Object { "::error::$($_.Line.Trim())" } }
+          exit $code
       - run: npm run test:ui -w @cofly/desktop
       - run: npm run package:win -w @cofly/desktop
       - uses: actions/upload-artifact@v4
