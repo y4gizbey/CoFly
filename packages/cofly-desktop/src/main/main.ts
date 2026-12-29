@@ -1,10 +1,12 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { BrowserWindow, app, clipboard, dialog, ipcMain, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import { BrowserWindow, app, clipboard, dialog, ipcMain, net, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import { releaseNativeNetwork } from '@cofly/engine';
 import { SPONSOR_URL } from '../shared/api.js';
 import { Controller } from './controller.js';
+import { PROTOCOL_MAJOR, PROTOCOL_MINOR } from '@cofly/protocol';
 import { SettingsStore } from './settings.js';
+import { Updater } from './updater.js';
 
 const MAX_VOICE_FRAME = 1200;
 const mock = !app.isPackaged && process.argv.includes('--mock');
@@ -15,8 +17,17 @@ else void app.whenReady().then(start);
 
 function start(): void {
   const store = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
-  const controller = new Controller(store, { version: app.getVersion(), systemLanguage: app.getLocale().startsWith('tr') ? 'tr' : 'en', mock });
-  const window = createWindow();
+  const updater: Updater = new Updater({
+    version: app.getVersion(), protocol: `${PROTOCOL_MAJOR}.${PROTOCOL_MINOR}`, dir: join(app.getPath('userData'), 'updates'), executable: process.execPath,
+    // Electron'un ağ katmanı Windows'taki vekil sunucu ayarını kullanır.
+    fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit', cache: 'no-store' }), onChange: () => controller.onChange(),
+  });
+  const controller: Controller = new Controller(store, { version: app.getVersion(), systemLanguage: app.getLocale().startsWith('tr') ? 'tr' : 'en', mock }, updater);
+  if (app.isPackaged) {
+    updater.recover();
+    void updater.check(true);
+  }
+  const window = createWindow(() => updater.state.page);
   const isOurs = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => e.sender === window.webContents && e.senderFrame === window.webContents.mainFrame;
 
   // ---- Durum gönderimi: değişiklikler birleştirilir, pencere görünmüyorsa hiç gönderilmez ----
@@ -59,6 +70,11 @@ function start(): void {
     transfer: (action, to) => controller.transfer(action, to),
     resync: () => controller.resync(),
     setSeat: (seat) => controller.setSeat(seat),
+    setClearance: (field, value) => controller.setClearance(field, value),
+    checkUpdate: () => controller.checkUpdate(),
+    downloadUpdate: () => (app.isPackaged ? controller.downloadUpdate() : { ok: false, code: 'update.notPackaged' }),
+    cancelUpdate: () => controller.cancelUpdate(),
+    installUpdate: () => controller.installUpdate(),
     importSimBrief: () => controller.importSimBrief(),
     typeIntoMcdu: () => controller.typeIntoMcdu(),
     cancelMcdu: () => controller.cancelMcdu(),
@@ -121,7 +137,7 @@ function start(): void {
   });
 }
 
-function createWindow(): BrowserWindow {
+function createWindow(releasePage: () => string | null): BrowserWindow {
   const ui = join(import.meta.dirname, 'ui', 'index.html');
   const window = new BrowserWindow({
     width: 1200, height: 780, minWidth: 420, minHeight: 560, show: false, backgroundColor: '#0c1218', title: 'CoFly',
@@ -137,7 +153,7 @@ function createWindow(): BrowserWindow {
   window.removeMenu();
   window.once('ready-to-show', () => window.show());
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url === SPONSOR_URL) void shell.openExternal(url);
+    if (url === SPONSOR_URL || url === releasePage()) void shell.openExternal(url);
     return { action: 'deny' };
   });
   window.webContents.on('will-navigate', (event) => event.preventDefault());

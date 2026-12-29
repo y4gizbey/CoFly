@@ -1,5 +1,46 @@
 # Değişiklikler
 
+## 1.2.0
+
+1.1 sürümleriyle aynı oturumda kullanılamaz; iki pilot da güncellemeli. 1.1 kullananlar bu sürümü bir kez elle kurar, sonrakiler uygulamanın içinden gelir.
+
+**Motorlar ve otomatik gaz**
+
+- İki uçağın motor gücü artık eşit. Önceden yalnızca kolun yeri taşınıyordu; her bilgisayarın gaz ayarı farklı olduğu için aynı kol farklı güç veriyordu. Şimdi izleyen uçağın gaz komutu uçuran uçaktan gelir; N1, N2, EGT ve yakıt akışı uçağın kendi motor modelinden çıkar.
+- A/THR açıkken iki uçağın motorlara farklı komut vermesi giderildi. İzleyen uçağın A/THR'si motorlara karışmaz, kontrol devrinde kaldığı yerden sürer.
+- Ters itki ve rölanti, CL, FLX/MCT, TOGA kademeleri her bilgisayarın kendi gaz ayarına göre eşleşir.
+- Yunuslama trimi yerde iki yönde eşitleniyor. Havada uçağın otomatik trimine karışılmaz.
+
+**Yer işlemleri ve tablet**
+
+- Motor kapakları, pitot kapakları, takozlar, yer gücü ve 8 kapı eşitleniyor.
+- Tabletteki yolcu, kargo ve yakıt yükleme, uçak ayarları ve kalkış performansı (V1, VR, V2, FLEX) iki uçakta aynı kalıyor. Kalkış verisini FMGS'e gönderme de taşınıyor.
+
+**MCDU ve uçuş planı**
+
+- MCDU sayfası karşı uçakta farklı kaldıysa kendiliğinden düzeltiliyor; bir pilot PERF sayfasındayken diğerinin yazdıkları yanlış sayfaya gitmiyor. Sol ve sağ MCDU bağımsız kalıyor.
+- Bir pilotun aldığı SimBrief planı diğerine kimlik istemeden geçiyor. Sonradan katılan ve yeniden bağlanan pilot da planı alıyor. SimBrief kimliği paylaşılmıyor.
+
+**ATC**
+
+- Klavyeyle verilen ATC yanıtları iki uçakta aynı seçilir. İstenirse Ayarlar'dan kapatılır.
+- Uçuş planı sayfasında iki uçağın COM frekansları ve ATC izinleri yan yana; ortak izin notu alanı eklendi.
+
+**Ses**
+
+- İntercom için üç mod: Normal, kokpit intercom'u ve havacılık telsizi. Yoğunluk ve mandal sesleri ayarlanır, değişiklik anında uygulanır.
+- Mikrofon testi ve önizleme eklendi.
+
+**Güncelleme**
+
+- CoFly yeni sürümü GitHub'dan kendisi bulur. İndirme ve kurulum yalnızca sen isteyince başlar, oturum açıkken kurulmaz. Dosya, yayımlanan SHA-256 değeri ve varsa dijital imzasıyla doğrulanır.
+- Kurulum yarıda kalırsa eski sürüm geri gelir ve yeniden açılır. Tüm kullanıcılar için kurulumda yedek alınmaması düzeltildi.
+
+**Diğer**
+
+- CoFly, diğer pilotu izlerken beklenmedik biçimde kapanırsa uçak donmuş kalıyordu; yeniden açılınca serbest bırakılıyor.
+- Desteklenen kontrol sayısı 386'dan 431'e çıktı.
+
 ## 1.1.1
 
 İki pilot da bu sürümü kullanmalı.

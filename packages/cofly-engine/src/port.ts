@@ -12,6 +12,8 @@ export interface ControlMeta {
   epsilon: number;
   /** derived için: düzeltme, bir değeri yazarak değil düğmeye basarak yapılır. */
   byButton?: boolean;
+  /** Aynı şeritteki tuşlar basıldıkça değişen durum (MCDU sayfası); tuşlar bitmeden karşılaştırılmaz. */
+  lane?: string;
 }
 
 export interface SimPortEvents {
@@ -34,6 +36,10 @@ export interface SimPort {
   read(id: string): number | undefined;
   write(id: string, value: number): void;
   press(id: string): void;
+  /** Karşı pilotun basışı bu uçakta aynı sonucu doğurur mu; farklı ATC durumundaki pencerede aynı tuş başka bir istektir. */
+  mayPress(id: string, from: Presence | undefined): boolean;
+  /** Şeritteki tuşlar uçağa hâlâ basılıyor mu. */
+  isBusy(lane: string): boolean;
   setFollowing(on: boolean, release: Pose | null): void;
   writePose(pose: Pose): void;
   groundAltitudeFt(): number | null;

@@ -1,6 +1,6 @@
 // Konum olarak yazılamayan kontrolleri (basış, MCDU tuşu, otopilot kipleri, Mach ve track kadranı) gerçek uçak ↔ sahte uçak oturumunda iki yönde dener.
-// Kullanım: node tools/real-sim-modes.mjs [adım adları]   Adımlar: keys calls warning dials ap approach athr loc gear thrust levers apu pressure fire following
-// athr, loc ve gear yalnızca havada denenebilir.
+// Kullanım: node tools/real-sim-modes.mjs [adım adları]   Adımlar: keys calls warning dials ap approach athr fight loc gear thrust levers engines reverse trim typing atc apu pressure fire following
+// athr, loc ve gear yalnızca havada; engines ve reverse motorlar çalışır, park freni çekiliyken denenir.
 import { CoFlyEngine } from '../packages/cofly-engine/dist/index.js';
 import { MockTransport, SimAdapter, SimConnectTransport } from '../packages/cofly-simbridge/dist/index.js';
 
@@ -25,7 +25,8 @@ const B = new CoFlyEngine({ port: mock, ...options });
 // Kokpitteki eli temsil eden bağlantı aynı zamanda sonucu CoFly'dan bağımsız okur.
 const WATCH = ['L:ini_ap1_on', 'L:ini_ap2_on', 'L:ini_autothrottle_armed', 'L:ini_localizer_button', 'L:ini_approach_button', 'L:ini_airspeed_is_mach',
   'L:ini_track_fpa_state', 'L:ini_master_warning_capt_top', 'L:INI_CALL_ALL_BUTTON', 'L:INI_CALL_FWD_BUTTON',
-  'L:ini_apu_run', 'L:ini_apu_n1', 'L:ini_apu_flap_percent', 'GENERAL ENG COMBUSTION:1', 'GENERAL ENG COMBUSTION:2', 'L:ini_engine1_tla_n1', 'L:ini_engine2_tla_n1', 'L:INI_MCDU1_LSK2R', 'L:INI_MCDU1_LSK3R', 'L:INI_MCDU2_LSK2R', 'L:INI_MCDU2_LSK3L'];
+  'L:ini_apu_run', 'L:ini_apu_n1', 'L:ini_apu_flap_percent', 'GENERAL ENG COMBUSTION:1', 'GENERAL ENG COMBUSTION:2', 'L:ini_engine1_tla_n1', 'L:ini_engine2_tla_n1', 'L:INI_MCDU1_LSK2R', 'L:INI_MCDU1_LSK3R', 'L:INI_MCDU2_LSK2R', 'L:INI_MCDU2_LSK3L',
+  'TURB ENG N1:1', 'TURB ENG N1:2', 'L:ini_engine1_mode', 'L:ini_engine2_mode', 'L:ini_fmc_page1', 'L:ini_at_on', 'L:ini_autothrottle_engine1_at_request'];
 const seen = new Map();
 const highs = new Map();
 let handReady = false;
@@ -170,7 +171,105 @@ const ALL = {
   },
   ap: async () => { await mode('AP 1', 'L:INI_AP1_BUTTON', 'L:ini_ap1_on'); await mode('AP 2', 'L:INI_AP2_BUTTON', 'L:ini_ap2_on'); },
   approach: () => mode('APPR', 'L:AP7_BUTTON', 'L:ini_approach_button'),
-  athr: () => mode('A/THR', 'L:AP8_BUTTON', 'L:ini_autothrottle_armed'),
+  /** Kollar CL kademesindeyken A/THR etkin olur. Etkin durum, kurulu değişkeni 0'a çeker; düğmeye yeniden basılmamalıdır. */
+  async athr() {
+    // İzleyen uçakta ini_at_on'u CoFly 0'da tutar; gerçek durum bağdaştırıcıdan okunur.
+    const engaged = () => real.read('fcu.athrEngaged') === 1;
+    const id = 'fcu.athrEngaged';
+    for (const n of [1, 2]) hand.sendEvent(`THROTTLE${n}_AXIS_SET_EX1`, 0);
+    await sleep(1500);
+    if (!engaged()) press('L:AP8_BUTTON');
+    report('A/THR etkin (ini_at_on)', await until(() => on('L:ini_at_on') && mock.read(id) === 1, 5000));
+    received.length = 0;
+    await handover(true);
+    mockSim.vars.set('L:ini_at_on', 1);
+    await sleep(4000);
+    report('uçuran sahteyken etkin A/THR kapatılmadı', engaged() ? 0 : null);
+    mockSim.user('L:ini_autothrottle_armed', 0);
+    mockSim.user('L:ini_at_on', 0);
+    report('uçuran sahte A/THR kapattı, gerçek uçak izledi', await until(() => !engaged(), 6000));
+    mockSim.user('L:ini_at_on', 1);
+    report('uçuran sahte A/THR açtı, gerçek uçak izledi', await until(engaged, 6000));
+    await handover(false);
+  },
+  /** Gerçek uçak takip ederken motor gücü kendi kolundan değil uçuranın komutundan gelmelidir. */
+  async engines() {
+    const n1 = (n) => { const v = seen.get(`TURB ENG N1:${n}`) ?? NaN; return v <= 1.5 ? v * 100 : v; };
+    const line = () => `N1 ${n1(1).toFixed(1)} / ${n1(2).toFixed(1)}`;
+    const steady = async (goal) => until(() => goal(n1(1)) && goal(n1(2)), 15_000);
+    const idle = n1(1);
+    report(`motorlar rölantide çalışıyor (${line()})`, idle > 15 ? 0 : null);
+    await handover(true);
+    Object.assign(mockSim.motion, { throttle1: 0.45, throttle2: 0.45 });
+    report('uçuran %45 komut, gerçek motorlar hızlandı', await steady((v) => v > idle + 12));
+    console.log(line());
+    Object.assign(mockSim.motion, { throttle1: 0.02, throttle2: 0.02 });
+    report('uçuran rölantiye çekti, gerçek motorlar izledi', await steady((v) => v < idle + 5));
+    console.log(line());
+    mockSim.motion.throttle1 = 0.4;
+    report('tek motor komutu yalnızca o motoru etkiledi', await until(() => n1(1) > idle + 8 && n1(2) < idle + 5, 15_000));
+    console.log(line());
+    await handover(false);
+    report('kontrol dönünce güç yeniden kendi kolundan', await steady((v) => v < idle + 5));
+    console.log(line());
+  },
+  async reverse() {
+    const both = (v) => real.read('engine.reverse') === v && mock.read('engine.reverse') === v;
+    hand.sendEvent('THROTTLE_REVERSE_THRUST_TOGGLE', 1);
+    report('ters itki gerçek→sahte açık', await until(() => both(1), 4000));
+    await sleep(2500);
+    hand.sendEvent('THROTTLE_REVERSE_THRUST_TOGGLE', 1);
+    report('ters itki gerçek→sahte kapalı', await until(() => both(0), 4000));
+    await sleep(1500);
+    await handover(true);
+    mockSim.toggleReverse();
+    report('ters itki sahte→gerçek açık', await until(() => real.read('engine.reverse') === 1, 5000));
+    await sleep(3000);
+    report('ters itki açık kaldı', real.read('engine.reverse') === 1 ? 0 : null);
+    mockSim.toggleReverse();
+    report('ters itki sahte→gerçek kapalı', await until(() => real.read('engine.reverse') === 0, 5000));
+    await handover(false);
+  },
+  async trim() {
+    const id = 'fctl.pitchTrim';
+    const at = (port, v) => Math.abs((port.read(id) ?? NaN) - v) < 0.13;
+    const start = real.read(id) ?? 0;
+    for (const v of [1.5, -1, start]) {
+      mockSim.user('ELEVATOR TRIM POSITION', v);
+      report(`${id} sahte→gerçek ${v.toFixed(2)}`, await until(() => at(real, v), 6000));
+      await sleep(800);
+    }
+    hand.setInput('AIRLINER_ELEVATORTRIM', 2 * 16384 / 13.5);
+    report(`${id} gerçek→sahte 2.00`, await until(() => at(mock, 2), 6000));
+    await sleep(1000);
+    hand.setInput('AIRLINER_ELEVATORTRIM', start * 16384 / 13.5 || 1);
+    report(`${id} başlangıca döndü`, await until(() => at(mock, start) && at(real, start), 6000));
+  },
+  /** Uçak yalnızca tek tek ve sırayla basılan tuşları doğru yazar; hız değerleri PERF sayfasında gözle de doğrulanabilir. */
+  async typing() {
+    const order = [];
+    const setReal = hand.events.value;
+    hand.events.value = (i, v) => { if (v >= 0.5 && WATCH[i]?.startsWith('L:INI_MCDU')) order.push(WATCH[i]); setReal(i, v); };
+    for (const key of ['PERF', '1', '3', '9', 'LSK1L']) { mockSim.user(`L:INI_MCDU1_${key}`, 1); await sleep(25); }
+    // Sahte uçak sayfa değiştirmez; tuşa basan gerçek uçakta olacağı gibi kendi sayfası burada ilerletilir.
+    mockSim.user('L:ini_fmc_page1', 17);
+    report('MCDU 1 PERF sayfası gerçek uçakta', await until(() => seen.get('L:ini_fmc_page1') === 17, 5000));
+    await sleep(2500);
+    report('ünite 1 sayfası iki uçta aynı', real.read('mcdu1.page') === mock.read('mcdu1.page') ? 0 : null);
+    press('L:INI_MCDU2_FPLAN');
+    report('ünite 2 F-PLN, ünite 1 PERF kaldı', await until(() => mock.read('mcdu2.page') === 4 && real.read('mcdu1.page') === 17, 5000));
+    mockSim.user('L:ini_fmc_page2', 2);
+    report('ayrışan sayfa sahte→gerçek düzeltildi', await until(() => real.read('mcdu2.page') === 2, 5000));
+  },
+  async atc() {
+    let heard = 0;
+    mockSim.sendEvent = ((send) => (name, value, index) => { if (name === 'ATC_MENU_9') heard++; send(name, value, index); })(mockSim.sendEvent.bind(mockSim));
+    await until(() => JSON.stringify(real.presence.atc) === JSON.stringify(mock.presence.atc), 1500);
+    hand.sendEvent('ATC_MENU_9', 0);
+    report(`ATC yanıtı gerçek→sahte (${JSON.stringify(real.presence.atc)})`, await until(() => heard === 1, 2500));
+    await sleep(800);
+    report('yanıt bir kez iletildi', heard === 1 ? 0 : null);
+  },
   /** Kol yerdeyken çekilmemelidir; yalnızca havada ve 220 knot altında denenir. */
   async gear() {
     if (real.presence.sim !== 'ready' || motion?.onGround !== false) { report('gear.lever atlandı, uçak havada değil', null); return; }
@@ -188,10 +287,35 @@ const ALL = {
     report('gear.lever sahte→gerçek aşağı', await until(() => both(1), 3000));
   },
   /** Yakıt ve trim düğme değildir; değerleri her an uçuran pilottan izlenir. */
+  /** İzleyen uçağın kendi A/THR'si açıkken uçuran pilotun gücü korunmalı; iki komut çekişirse N1 dalgalanır. */
+  async fight() {
+    const n1 = (n) => { const v = seen.get(`TURB ENG N1:${n}`) ?? NaN; return v <= 1.5 ? v * 100 : v; };
+    const spread = async (ms) => {
+      const values = [];
+      for (const start = performance.now(); performance.now() - start < ms; await sleep(50)) values.push(n1(1), n1(2));
+      return [Math.min(...values), Math.max(...values)];
+    };
+    for (const n of [1, 2]) hand.sendEvent(`THROTTLE${n}_AXIS_SET_EX1`, 0);
+    await sleep(1500);
+    if (!on('L:ini_at_on') && !on('L:ini_autothrottle_armed')) press('L:AP8_BUTTON');
+    report('A/THR etkin', await until(() => on('L:ini_at_on'), 5000));
+    await handover(true);
+    mockSim.vars.set('L:ini_at_on', 1);
+    for (const power of [0.6, 0.35]) {
+      Object.assign(mockSim.motion, { throttle1: power, throttle2: power });
+      await sleep(9000);
+      const [low, high] = await spread(4000);
+      report(`uçuran %${power * 100}, N1 ${low.toFixed(1)}-${high.toFixed(1)}, dalgalanma yok, A/THR açık kaldı`, high - low < 2 && real.read('fcu.athrEngaged') === 1 ? 0 : null);
+    }
+    await handover(false);
+    report('kontrol dönünce A/THR motorları yeniden sürüyor', await until(() => on('L:ini_at_on') && Math.abs(n1(1) - (seen.get('L:ini_autothrottle_engine1_at_request') ?? NaN)) < 4, 12_000));
+  },
   async following() {
-    const list = real.activeProfile.controls.filter((c) => /^(fuel\.qty\.|fctl\.(pitch|rudder)Trim)/.test(c.id));
+    const list = real.activeProfile.controls.filter((c) => /^(fuel\.qty\.|fctl\.rudderTrim)/.test(c.id));
+    // Yakıt miktarı yalnızca motorlar çalışırken uçurandan izlenir; sahte uçağın motoru da çalışıyor olmalı.
+    mockSim.user('GENERAL ENG COMBUSTION:1', 1);
     const before = new Map(list.map((c) => [c.id, real.read(c.id)]));
-    const goal = (c) => before.get(c.id) + (c.group === 'fuel' ? (before.get(c.id) > 40 ? -20 : 20) : c.id === 'fctl.pitchTrim' ? 1 : 0.05);
+    const goal = (c) => before.get(c.id) + (c.group === 'fuel' ? (before.get(c.id) > 40 ? -20 : 20) : 0.05);
     const at = (port, c, v) => Math.abs((port.read(c.id) ?? NaN) - v) <= c.epsilon;
     for (const c of list) {
       hand.setVar(c.read.name, c.read.unit, goal(c));
@@ -250,7 +374,7 @@ const ALL = {
       report(`${id} motor kapalı, sahte→gerçek (N1 hedefi ${idle.toFixed(1)} üstüne)`, await until(() => at(real, 62.5) && n1() > idle + 30, 3000));
       await sleep(1300);
       hand.sendEvent(`THROTTLE${n}_AXIS_SET_EX1`, Math.round((100 / 6) * 327.68 - 16384));
-      report(`${id} motor kapalı, gerçek→sahte rölanti`, await until(() => at(mock, 100 / 6), 3000));
+      report(`${id} motor kapalı, gerçek→sahte rölanti`, await until(() => at(mock, 22.5), 3000));
       await sleep(1000);
     }
   },

@@ -11,7 +11,9 @@ Gerekenler: Windows 10 veya 11 (x64), Microsoft Flight Simulator 2024 (Steam vey
 
 Community klasörüne bir şey kurulmaz ve simülatör dosyaları değişmez. Bu yüzden MSFS kurulum sırasında açık kalabilir.
 
-**Yükseltme ve onarma:** Kurulum dosyasını yeniden çalıştır. Eski sürüm yedeklenir; kurulum yarıda kalırsa geri yüklenir. Yedek için kurulum boyutu kadar ek boş alan gerekir. Ayarlar korunur.
+**Güncelleme:** CoFly açılışta GitHub'daki son kararlı sürümü denetler. Ayarlar, Güncelleme bölümünden indirip kurabilirsin; uygulama kapanır, kurulur ve yeniden açılır. Tüm kullanıcılar için kurduysan Windows yönetici izni ister. Oturum açıkken kurulum yapılmaz. 1.1.1 ve öncesinde bu özellik yoktur; 1.2.0'ı bir kez elle kur.
+
+**Elle yükseltme ve onarma:** Kurulum dosyasını yeniden çalıştır. Eski sürüm yedeklenir; kurulum yarıda kalırsa geri yüklenir. Yedek için kurulum boyutu kadar ek boş alan gerekir. Ayarlar korunur.
 
 **Kaldırma:** Windows Ayarları, Uygulamalar, CoFly. Ayar dosyası `%APPDATA%\CoFly` içinde kalır; istersen elle silebilirsin.
 

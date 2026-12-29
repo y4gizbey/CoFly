@@ -39,13 +39,18 @@ CoFly is free, open source and developed by flight simulation enthusiasts.
 | Shared Cockpit | Bidirectional synchronization of supported cockpit controls. |
 | Aircraft Synchronization | Shared aircraft state and motion synchronization. |
 | Flight Control Transfer | Transfer control between Captain and First Officer. |
-| MCDU Synchronization | Synchronized keystrokes, including input history. |
+| Engine Power & Autothrust | Both aircraft follow the flying pilot's engine power. Only one side commands the engines. |
+| MCDU Synchronization | Synchronized keystrokes, input history and page recovery. |
 | FCU & Autopilot | Synchronization of supported FCU and autopilot controls. |
-| SimBrief Integration | Import and share flight plans with partial INIT A integration. |
-| Voice Intercom | Built-in Opus-powered crew communication with push-to-talk. |
+| Ground Equipment & Doors | Engine covers, pitot covers, chocks, ground power and doors. |
+| EFB Data | Payload, fuel, aircraft settings and takeoff performance entered on the tablet. |
+| SimBrief Integration | One pilot imports the plan and both receive it, with partial INIT A integration. |
+| ATC Coordination | Keyboard ATC replies, COM comparison and shared clearance notes. |
+| Voice Intercom | Built-in Opus-powered crew communication with push-to-talk and optional intercom or radio sound. |
 | Automatic Networking | Connect using a session code without manual port forwarding in supported network environments. |
 | Encrypted Communication | End-to-end encrypted session communication. |
 | Automatic Reconnection | Reconnect and recover supported session state after interruptions. |
+| In-app Updates | Finds new releases on GitHub, verifies them and installs only when you ask. |
 | Diagnostics | Monitor synchronization and identify cockpit state differences. |
 | Localization | English and Turkish interface support. |
 
@@ -58,11 +63,11 @@ CoFly is free, open source and developed by flight simulation enthusiasts.
 | Other aircraft | — | Not currently supported |
 | MSFS 2020 aircraft | MSFS 2020 | Not supported |
 
-The current A320neo V2 profile contains **386 mapped controls**.
+The current A320neo V2 profile contains **431 mapped controls**.
 
-Of these, 385 have passed bidirectional read/write synchronization tests between a live simulator aircraft and a simulated test peer.
+All of them have passed bidirectional read/write synchronization tests between a live simulator aircraft and a simulated test peer.
 
-Complete two-pilot flights have also been tested across separate internet connections.
+Complete two-pilot flights have been tested across separate internet connections with version 1.1. The engine, autothrust, EFB and MCDU changes in 1.2 have not yet been flown with two real simulators.
 
 For detailed test coverage and remaining limitations, see [Aircraft Support](AIRCRAFT_SUPPORT.md) and [Known Limitations](KNOWN_LIMITATIONS.md).
 
@@ -124,7 +129,8 @@ CoFly is under active development.
 
 - Full FMS state synchronization is not available; MCDU synchronization uses keystroke replication.
 - SimBrief integration is currently limited to supported INIT A fields.
-- EFB interactions, ground services and DCDU inputs are not synchronized.
+- Tablet pages, tablet power, tray tables, seat movement, pushback and DCDU inputs are not synchronized; the aircraft does not expose them.
+- Built-in ATC messages and mouse replies are not available to add-ons.
 - Native multiplayer pilot avatars cannot currently be synchronized.
 - Some aircraft systems and approach scenarios require additional testing.
 
@@ -209,11 +215,14 @@ CoFly, Microsoft Flight Simulator 2024 için geliştirilmiş ücretsiz ve açık
 
 Şu anda **iniBuilds Airbus A320neo V2** desteklenmektedir.
 
-- 386 kontrollük uçak profili
+- 431 kontrollük uçak profili
 - Çift yönlü kokpit senkronizasyonu
 - MCDU ve FCU senkronizasyonu
 - Kaptan ve yardımcı pilot rolleri
-- SimBrief entegrasyonu
+- Ortak motor gücü ve A/THR
+- Tablet yük, yakıt ve kalkış verileri, kapılar ve yer ekipmanı
+- Ortak SimBrief planı
+- Uygulama içinden güncelleme
 - Otomatik bağlantı ve yeniden bağlanma
 - Dahili sesli iletişim
 - Türkçe ve İngilizce arayüz

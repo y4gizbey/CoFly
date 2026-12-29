@@ -16,6 +16,47 @@ const ECAM = 'ecam';
 const RADIO = 'radio';
 const MISC = 'misc';
 const FIRE = 'fire';
+const GROUND = 'ground';
+const TABLET = 'tablet';
+const ATC = 'atc';
+
+const ON_GROUND = { name: 'SIM ON GROUND', equals: 1 };
+const simState = (id: string, group: string, en: string, tr: string, name: string, unit: string, x: Parameters<typeof b.simvar>[8] = {}): ControlDef =>
+  b.simvar(id, group, en, tr, 'state', name, unit, null, { epsilon: 0.1, evidence: 'verified', ...x });
+
+/** Uçağın çevresindeki ekipman. Pilot uçağın dışında yürürken elle yaptığı işlemler de bu değişkenlerden izlenir. */
+const ground: ControlDef[] = [
+  simState('ground.chocks', GROUND, 'Wheel chocks', 'Tekerlek takozları', 'COVER ON:0', 'bool', { gate: ON_GROUND }),
+  simState('ground.engineCovers', GROUND, 'Engine covers', 'Motor kapakları', 'COVER ON:1', 'bool', { gate: ON_GROUND }),
+  simState('ground.pitotCovers', GROUND, 'Pitot covers', 'Pitot kılıfları', 'COVER ON:2', 'bool', { gate: ON_GROUND }),
+  b.button('ground.gpu', GROUND, 'Ground power unit', 'Yer güç ünitesi (GPU)', 'ini_gpu_avail'),
+  // Kapı açılması saniyeler sürer; hedef değişken komutu anında gösterdiği için eşitleme animasyonu beklemez.
+  ...['Door 1L|Kapı 1L', 'Main door 2|Ana kapı 2', 'Main door 3|Ana kapı 3', 'Main door 4|Ana kapı 4', 'Overwing exit 1|Kanat üstü çıkış 1',
+    'Overwing exit 2|Kanat üstü çıkış 2', 'Cargo door 1|Kargo kapısı 1', 'Cargo door 2|Kargo kapısı 2'].map((label, n) => {
+    const [en, tr] = label.split('|');
+    return simState(`door.${n}`, GROUND, en, tr, `INTERACTIVE POINT GOAL:${n}`, 'percent over 100');
+  }),
+];
+
+/** Tabletin uçağa yazdığı değerler. Sayfaların kendisi dışarıya kapalıdır; bu yüzden pilotlar farklı sayfalarda çalışabilir. */
+const tablet: ControlDef[] = [
+  b.button('payload.business', TABLET, 'Business class payload', 'Business yolcu yükü', 'ini_pax_bussiness', { epsilon: 1 }),
+  b.button('payload.economy1', TABLET, 'Economy payload 1', 'Ekonomi yolcu yükü 1', 'ini_pax_economy_1', { epsilon: 1 }),
+  b.button('payload.economy2', TABLET, 'Economy payload 2', 'Ekonomi yolcu yükü 2', 'ini_pax_economy_2', { epsilon: 1 }),
+  b.button('tablet.irsTime', TABLET, 'IRS alignment time', 'IRS hizalama süresi', 'ini_irs_alignment_time'),
+  b.button('tablet.accelHeight', TABLET, 'Acceleration height', 'Hızlanma irtifası', 'ini_accel_height_options', { epsilon: 1 }),
+  b.button('tablet.linkedInstruments', TABLET, 'Linked instruments', 'Bağlı göstergeler', 'ini_linked_instruments'),
+  b.button('tablet.nosewheelRudder', TABLET, 'Rudder controls tiller', 'Dümenle burun tekeri', 'ini_nsw_setting'),
+  b.button('tablet.autoTiller', TABLET, 'Auto tiller disconnect', 'Otomatik tiller ayırma', 'inib_auto_tiller_disconnect'),
+  b.button('tablet.metric', TABLET, 'Weight unit', 'Ağırlık birimi', 'ini_is_metric'),
+  b.button('tablet.cabinLight', TABLET, 'Cabin light', 'Kabin ışığı', 'ini_potentiometer_92', { epsilon: 1 }),
+  // Değerler gönder işaretinden önce gelmelidir; uçak işareti görünce hepsini birden MCDU'ya taşır.
+  b.button('takeoff.v1', TABLET, 'Tablet V1', 'Tablet V1', 'fmgs_v1_perf', { epsilon: 0.4 }),
+  b.button('takeoff.vr', TABLET, 'Tablet VR', 'Tablet VR', 'fmgs_vr_perf', { epsilon: 0.4 }),
+  b.button('takeoff.v2', TABLET, 'Tablet V2', 'Tablet V2', 'fmgs_v2_perf', { epsilon: 0.4 }),
+  b.button('takeoff.flex', TABLET, 'Tablet FLEX temperature', 'Tablet FLEX sıcaklığı', 'fmgs_flex_perf', { epsilon: 0.4 }),
+  b.button('takeoff.send', TABLET, 'Send takeoff data to FMGS', "Kalkış verisini FMGS'e gönderme", 'fmgs_send_to_perf'),
+];
 
 const electrical: ControlDef[] = [
   b.button('elec.bat1', ELEC, 'Battery 1', 'Akü 1', 'ini_ovhd_elec_bat_1_pb_is_auto_switch'),
@@ -50,9 +91,14 @@ const fuel: ControlDef[] = [
   b.button('fuel.centerPump2', FUEL, 'Center tank pump 2', 'Orta tank pompa 2', 'ini_center_tank_right'),
   b.button('fuel.crossfeed', FUEL, 'Crossfeed', 'Crossfeed', 'ini_xfeed_transfer_on'),
   b.button('fuel.centerMode', FUEL, 'Center tank mode', 'Orta tank modu', 'ini_center_tank_fuel_xfr'),
-  ...(['CENTER', 'LEFT MAIN', 'RIGHT MAIN', 'LEFT AUX', 'RIGHT AUX'] as const).map((tank) =>
-    b.simvar(`fuel.qty.${tank.toLowerCase().replace(' ', '')}`, FUEL, `Fuel quantity ${tank.toLowerCase()}`, `Yakıt miktarı ${tank.toLowerCase()}`, 'derived',
-      `FUEL TANK ${tank} QUANTITY`, 'gallons', null, { epsilon: 6, evidence: 'verified' })),
+  // Motor çalışmıyorken yakıtı iki pilot da tabletten yükleyebilir. Motor çalışınca miktar tüketimin sonucudur ve uçuran uçaktan izlenir.
+  ...(['CENTER', 'LEFT MAIN', 'RIGHT MAIN', 'LEFT AUX', 'RIGHT AUX'] as const).flatMap((tank) => {
+    const key = tank.toLowerCase().replace(' ', '');
+    const quantity = (id: string, kind: 'state' | 'derived', running: number, en: string, tr: string): ControlDef =>
+      b.simvar(id, FUEL, `${en} ${tank.toLowerCase()}`, `${tr} ${tank.toLowerCase()}`, kind, `FUEL TANK ${tank} QUANTITY`, 'gallons', null,
+        { epsilon: 6, evidence: 'verified', gate: { name: 'GENERAL ENG COMBUSTION:1', equals: running } });
+    return [quantity(`fuel.load.${key}`, 'state', 0, 'Fuel loading', 'Yakıt yükleme'), quantity(`fuel.qty.${key}`, 'derived', 1, 'Fuel quantity', 'Yakıt miktarı')];
+  }),
 ];
 
 const hydraulics: ControlDef[] = [
@@ -124,18 +170,26 @@ const flightControls: ControlDef[] = [
   b.eventState('fctl.spoilersArmed', FCTL, 'Ground spoilers armed', 'Yer spoiler kurulu', 'ini_spoilers_armed', { to: 'event', name: 'SPOILERS_ARM_SET' }),
   b.button('fctl.turbulenceDamper', FCTL, 'Turbulence damper', 'Türbülans sönümleyici', 'ini_turb_damper_state'),
   b.button('fctl.tillerDisconnect', FCTL, 'Tiller disconnect', 'Tiller ayırma', 'ini_tiller_disc'),
-  b.simvar('fctl.pitchTrim', FCTL, 'Pitch trim', 'Yunuslama trimi', 'derived', 'ELEVATOR TRIM POSITION', 'degrees', null, { epsilon: 0.15, evidence: 'readable', note: 'Motorlar kapalı ve hidrolik basınç yokken uçak trimi oynatmadı; basınç varken denenmedi.' }),
+  // Uçak trimi yalnızca bu kokpit eventinden kabul eder. Havada trimi uçuş kontrol bilgisayarları yönetir; oradaki yazma otomatik trimle çakışırdı.
+  b.simvar('fctl.pitchTrim', FCTL, 'Pitch trim', 'Yunuslama trimi', 'state', 'ELEVATOR TRIM POSITION', 'degrees', { to: 'input', name: 'AIRLINER_ELEVATORTRIM', scale: 16384 / 13.5, nonZero: true },
+    { epsilon: 0.12, evidence: 'verified', gate: { name: 'SIM ON GROUND', equals: 1 }, note: 'Yerde eşitlenir; havada trimi her uçakta otomatik trim yönetir.' }),
   b.simvar('fctl.rudderTrim', FCTL, 'Rudder trim', 'Dümen trimi', 'derived', 'RUDDER TRIM PCT', 'percent over 100', null, { epsilon: 0.01, evidence: 'verified' }),
 ];
 
 const engine: ControlDef[] = [
-  // Ölçülen ölçek: okunan % = (yazılan + 0,2) / 1,2 * 100. Rölanti 16,67; tam ters itki 0; TOGA 95,8 ve üzeri.
+  // Kolun yeri kademelere göre ortak ölçekte taşınır: rölanti 25, CL 50, FLX/MCT 75, TOGA 100.
   ...[1, 2].map((n): ControlDef => ({
     id: `engine.thrust${n}`, group: ENG, label: { en: `Thrust lever ${n}`, tr: `Gaz kolu ${n}` }, kind: 'axis', epsilon: 0.35,
-    read: { from: 'lever', engine: n },
+    read: { from: 'lever', engine: n, mode: `L:ini_engine${n}_mode`, climb: 'L:ini_lever_in_cl' },
     write: { to: 'event', name: `THROTTLE${n}_AXIS_SET_EX1`, encode: 'axis16k' },
     evidence: 'verified',
   })),
+  // Ters itki ayrı bir olaydır. Uçuran uçaktan izlenir ki kolun kendisi ters itkiye geçiren donanımda olay ikinci kez gönderilip geri çevrilmesin.
+  {
+    id: 'engine.reverse', group: ENG, label: { en: 'Reverse thrust', tr: 'Ters itki' }, kind: 'derived', epsilon: 0.5,
+    read: { from: 'var', name: 'L:ini_engine1_mode', unit: 'number', equals: 5 },
+    write: { to: 'toggleEvent', name: 'THROTTLE_REVERSE_THRUST_TOGGLE' }, evidence: 'verified',
+  },
   b.selector('engine.mode', ENG, 'Engine mode selector', 'Motor mod seçici', 'AIRLINER_ENG_MODE', 'ini_ignition_knob'),
   b.button('engine.master1', ENG, 'Engine master 1', 'Motor master 1', 'ini_mixture_ratio1_handle'),
   b.button('engine.master2', ENG, 'Engine master 2', 'Motor master 2', 'ini_mixture_ratio2_handle'),
@@ -179,7 +233,9 @@ const fcu: ControlDef[] = [
   b.press('fcu.athr', FCU, 'A/THR button', 'A/THR düğmesi', 'AP8_BUTTON', { pressInput: 'AIRLINER_FCU_SEL_ATHR' }),
   b.derived('fcu.ap1Engaged', FCU, 'AP 1 engaged', 'AP 1 devrede', 'ini_ap1_on', 'INI_AP1_BUTTON', { evidence: 'verified' }),
   b.derived('fcu.ap2Engaged', FCU, 'AP 2 engaged', 'AP 2 devrede', 'ini_ap2_on', 'INI_AP2_BUTTON', { evidence: 'verified' }),
-  b.derived('fcu.athrArmed', FCU, 'A/THR armed', 'A/THR kurulu', 'ini_autothrottle_armed', 'AP8_BUTTON', { evidence: 'verified' }),
+  // Uçak kurulu ve etkin durumları ayrı değişkenlerde, biri 1 iken öteki 0 tutar. Yalnızca birine bakmak etkin A/THR'yi kapalı sanıp düğmeye yeniden bastırırdı.
+  { ...b.derived('fcu.athrEngaged', FCU, 'A/THR armed or active', 'A/THR kurulu veya etkin', 'ini_autothrottle_armed', 'AP8_BUTTON', { evidence: 'verified' }),
+    read: { from: 'var', name: 'L:ini_autothrottle_armed', unit: 'number', also: 'L:ini_at_on' } },
   b.derived('fcu.locArmed', FCU, 'LOC armed', 'LOC kurulu', 'ini_localizer_button', 'AP6_BUTTON', { evidence: 'verified' }),
   b.derived('fcu.approachArmed', FCU, 'APPR armed', 'APPR kurulu', 'ini_approach_button', 'AP7_BUTTON', { evidence: 'verified' }),
 ];
@@ -254,6 +310,9 @@ const radio: ControlDef[] = [
   ]),
 ];
 
+/** Yerleşik ATC penceresinde klavyeden seçilen satırlar. Fareyle yapılan seçimler simülatör tarafından bildirilmez. */
+const atc: ControlDef[] = Array.from({ length: 10 }, (_, n) => b.eventPress(`atc.menu${n}`, ATC, `ATC window reply ${n}`, `ATC penceresi yanıtı ${n}`, `ATC_MENU_${n}`));
+
 const misc: ControlDef[] = [
   b.button('gpws.terrain', MISC, 'GPWS TERR', 'GPWS TERR', 'ini_gpws_terr_state'),
   b.button('gpws.system', MISC, 'GPWS SYS', 'GPWS SYS', 'ini_gpws_sys_state'),
@@ -288,8 +347,11 @@ const MCDU_KEYS = [
   ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`LSK${n}L`, `LSK${n}R`]),
   'DIR', 'PROG', 'PERF', 'INIT', 'DATA', 'FPLAN', 'RADNAV', 'FUEL', 'SEC', 'ATC', 'MENU', 'AIRPORT', 'PREV', 'NEXT', 'UARROW', 'DOWN',
 ];
-const mcdu = [1, 2].flatMap((unit) => MCDU_KEYS.map((key) =>
-  b.key(`mcdu${unit}.${key}`, `mcdu${unit}`, `MCDU ${unit} ${key}`, `MCDU ${unit} ${key}`, `INI_MCDU${unit}_${key}`)));
+const mcdu = [1, 2].flatMap((unit) => [
+  ...MCDU_KEYS.map((key) => b.key(`mcdu${unit}.${key}`, `mcdu${unit}`, `MCDU ${unit} ${key}`, `MCDU ${unit} ${key}`, `INI_MCDU${unit}_${key}`, { lane: `mcdu${unit}` })),
+  // Kaptan ve yardımcı pilotun üniteleri ayrı şeritlerdir; her pilot kendi ünitesinde bağımsız çalışır.
+  b.button(`mcdu${unit}.page`, `mcdu${unit}`, `MCDU ${unit} page`, `MCDU ${unit} sayfası`, `ini_fmc_page${unit}`, { lane: `mcdu${unit}` }),
+]);
 
 const NO_WRITE = { en: 'The aircraft reacts to neither the cockpit event nor a known variable.', tr: 'Uçak ne kokpit eventine ne de bilinen bir değişkene tepki veriyor.' };
 const PERSONAL = { en: 'Personal setting; intentionally not shared.', tr: 'Kişisel ayar; bilinçli olarak paylaşılmaz.' };
@@ -298,18 +360,21 @@ const PERSONAL = { en: 'Personal setting; intentionally not shared.', tr: 'Kişi
 export const a320neoV2: AircraftProfile = {
   id: 'inibuilds-a320neo-v2',
   name: 'iniBuilds A320neo V2',
+  autothrust: { active: 'L:ini_at_on', control: 'fcu.athrEngaged' },
   matches: (title, model) => /a320\s*neo\s*v2/i.test(title) || (/AC_MODEL_A20N/i.test(model) && /a320/i.test(title) && !/flybywire|fbw|a32nx/i.test(title)),
   // Sıra önemlidir: ilk eşitlemede güç kaynakları onlara bağlı sistemlerden önce uygulanır.
   controls: [
-    ...electrical, ...apu, ...adirs, ...fuel, ...hydraulics, ...air, ...antiIce, ...lights, ...flightControls, ...engine, ...gearAndBrakes,
-    ...side('cpt'), ...side('fo'), ...fcu, ...ecam, ...radio, ...misc, ...mcdu,
+    ...ground, ...tablet, ...electrical, ...apu, ...adirs, ...fuel, ...hydraulics, ...air, ...antiIce, ...lights, ...flightControls, ...engine, ...gearAndBrakes,
+    ...side('cpt'), ...side('fo'), ...fcu, ...ecam, ...radio, ...atc, ...misc, ...mcdu,
   ],
   unsupported: [
     { group: RADIO, label: { en: 'Audio panel volumes and selections', tr: 'Ses paneli seviye ve seçimleri' }, reason: PERSONAL },
     { group: LIGHT, label: { en: 'Display and panel brightness', tr: 'Ekran ve panel parlaklığı' }, reason: PERSONAL },
     { group: ELEC, label: { en: 'IDG disconnect, emergency generator test, RAT', tr: 'IDG ayırma, acil jeneratör testi, RAT' }, reason: { en: 'Irreversible; not automated.', tr: 'Geri alınamaz; otomatik uygulanmaz.' } },
     { group: FIRE, label: { en: 'Extinguisher agents and evacuation command', tr: 'Söndürücü tüpleri ve tahliye komutu' }, reason: { en: 'Irreversible; not automated.', tr: 'Geri alınamaz; otomatik uygulanmaz.' } },
-    { group: MISC, label: { en: 'EFB pages and ground services', tr: 'EFB sayfaları ve yer hizmetleri' }, reason: { en: 'The EFB exposes no external interface.', tr: 'EFB dışarıya açık bir arayüz sunmuyor.' } },
+    { group: TABLET, label: { en: 'Tablet pages, power button, text fields and brightness', tr: 'Tablet sayfaları, güç düğmesi, metin alanları ve parlaklığı' }, reason: { en: 'The tablet does not expose them; values it writes to the aircraft are shared.', tr: 'Tablet bunları dışarıya açmıyor; uçağa yazdığı değerler paylaşılır.' } },
+    { group: MISC, label: { en: 'Tray tables, armrests and seat movement', tr: 'Tepsiler, kolçaklar ve koltuk hareketi' }, reason: { en: 'The aircraft moves them visually but exposes no variable or working event.', tr: 'Uçak bunları yalnızca görsel olarak oynatıyor; değişken veya çalışan bir event sunmuyor.' } },
+    { group: ATC, label: { en: 'Built-in ATC messages and mouse replies', tr: 'Yerleşik ATC mesajları ve fareyle verilen yanıtlar' }, reason: { en: 'The simulator does not expose message texts or mouse choices.', tr: 'Simülatör mesaj metinlerini ve fare seçimlerini dışarıya açmıyor.' } },
     { group: MISC, label: { en: 'DCDU keys', tr: 'DCDU tuşları' }, reason: NO_WRITE },
   ],
 };

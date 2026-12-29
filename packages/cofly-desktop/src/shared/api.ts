@@ -1,8 +1,9 @@
 import type { EngineState, LogEntry } from '@cofly/engine';
-import type { FlightPlan, Seat, TransferAction } from '@cofly/protocol';
+import type { ClearanceField, FlightPlan, Seat, TransferAction } from '@cofly/protocol';
 
 export const SPONSOR_URL = 'https://github.com/sponsors/Sefflex';
 
+export type VoiceEffect = 'normal' | 'intercom' | 'radio';
 export type Language = 'system' | 'en' | 'tr';
 export interface Settings {
   language: Language;
@@ -13,12 +14,16 @@ export interface Settings {
   p2p: boolean;
   simbriefId: string;
   autoSeat: boolean;
+  /** Simülatörün ATC penceresindeki yanıtlar diğer pilotta da seçilsin. */
+  shareAtc: boolean;
   avatarModel: string;
   simPath: string;
   uiRate: 2 | 4 | 10;
   audio: {
     input: string; output: string; mode: 'ptt' | 'open'; pttKey: string; pttSim: string;
     noiseSuppression: boolean; echoCancellation: boolean; autoGain: boolean;
+    /** Gelen sesin karakteri; yalnızca bu bilgisayarda duyulanı değiştirir. */
+    effect: VoiceEffect; effectLevel: number; pttTones: boolean;
   };
 }
 export interface SettingsPatch extends Partial<Omit<Settings, 'audio'>> { audio?: Partial<Settings['audio']> }
@@ -30,6 +35,21 @@ export type McduImport =
   | { status: 'done' }
   | { status: 'failed'; code: string };
 
+export interface UpdateState {
+  phase: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'verifying' | 'ready' | 'installing' | 'failed';
+  version: string | null;
+  notes: string;
+  page: string | null;
+  size: number;
+  received: number;
+  /** false: yeni sürüm, bu sürümü kullanan bir pilotla aynı oturuma giremez. */
+  compatible: boolean;
+  signed: boolean | null;
+  error: string | null;
+  /** Güncellemeden sonraki ilk açılışta yeni sürüm numarası. */
+  installed: string | null;
+}
+
 export interface AppState {
   version: string;
   systemLanguage: 'en' | 'tr';
@@ -37,6 +57,7 @@ export interface AppState {
   settings: Settings;
   sims: SimInstall[];
   mcdu: McduImport;
+  update: UpdateState;
   mock: boolean;
 }
 export interface ControlInfo {
@@ -61,6 +82,12 @@ export interface CoFlyApi {
   transfer(action: TransferAction, to: string | null): Promise<Result>;
   resync(): Promise<Result>;
   setSeat(seat: Seat): Promise<Result>;
+  setClearance(field: ClearanceField, value: string): Promise<Result>;
+  checkUpdate(): Promise<Result>;
+  downloadUpdate(): Promise<Result>;
+  cancelUpdate(): Promise<Result>;
+  /** Uygulamayı kapatıp kurulumu başlatır; oturum açıkken reddedilir. */
+  installUpdate(): Promise<Result>;
   importSimBrief(): Promise<Result<FlightPlan>>;
   typeIntoMcdu(): Promise<Result>;
   cancelMcdu(): Promise<Result>;

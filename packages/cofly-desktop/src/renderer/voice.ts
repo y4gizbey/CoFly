@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Settings } from '../shared/api.js';
 
-const RATE = 48_000;
+export const RATE = 48_000;
 const VOLUME_KEY = 'cofly.volumes';
 
 export interface Voice {
@@ -17,6 +17,24 @@ export interface Voice {
   setVolume(index: number, volume: number): void;
 }
 
+type EffectSettings = Pick<Settings['audio'], 'effect' | 'effectLevel' | 'pttTones'>;
+/** Çalma düğümüne ses karakterini bildirir; düğüm yeniden kurulmaz, konuşma kesilmez. */
+const describeEffect = (a: EffectSettings): object => ({ effect: { mode: a.effect, level: a.effectLevel / 100, tones: a.effect !== 'normal' && a.pttTones } });
+export const createPlayer = (context: AudioContext, effect: EffectSettings): AudioWorkletNode => {
+  const player = new AudioWorkletNode(context, 'cofly-player', { numberOfInputs: 0, outputChannelCount: [1] });
+  player.port.postMessage(describeEffect(effect));
+  return player;
+};
+export const routeTo = (context: AudioContext, output: string): void => {
+  if (output !== 'default') void (context as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(output).catch(() => {});
+};
+export const micConstraints = (a: Settings['audio']): MediaStreamConstraints => ({
+  audio: {
+    deviceId: a.input === 'default' ? undefined : { ideal: a.input }, channelCount: 1, sampleRate: RATE,
+    noiseSuppression: a.noiseSuppression, echoCancellation: a.echoCancellation, autoGainControl: a.autoGain,
+  },
+});
+
 /** Mikrofonu Opus ile kodlayıp ana sürece verir, gelen sesleri üye başına ayrı düzeyde çalar. */
 export function useVoice(audio: Settings['audio'], active: boolean): Voice {
   const [muted, setMuted] = useState(false);
@@ -25,6 +43,10 @@ export function useVoice(audio: Settings['audio'], active: boolean): Voice {
   const [volumes, setVolumes] = useState<Record<number, number>>(readVolumes);
   const level = useRef(0);
   const gains = useRef(new Map<number, GainNode>());
+  const players = useRef(new Set<AudioWorkletNode>());
+  const sidetone = useRef<AudioWorkletNode | null>(null);
+  const effect = useRef<EffectSettings>(audio);
+  effect.current = audio;
   const volumesRef = useRef(volumes);
   volumesRef.current = volumes;
   const sending = active && !muted && !denied && (audio.mode === 'open' || held);
@@ -68,12 +90,7 @@ export function useVoice(audio: Settings['audio'], active: boolean): Voice {
     });
     void (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            deviceId: audio.input === 'default' ? undefined : { ideal: audio.input }, channelCount: 1, sampleRate: RATE,
-            noiseSuppression: audio.noiseSuppression, echoCancellation: audio.echoCancellation, autoGainControl: audio.autoGain,
-          },
-        });
+        stream = await navigator.mediaDevices.getUserMedia(micConstraints(audio));
         if (stopped) return stream.getTracks().forEach((t) => t.stop());
         setDenied(false);
         reader = new MediaStreamTrackProcessor({ track: stream.getAudioTracks()[0] }).readable.getReader();
@@ -106,10 +123,19 @@ export function useVoice(audio: Settings['audio'], active: boolean): Voice {
     const context = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' });
     const members = new Map<number, { decoder: AudioDecoder; last: number }>();
     const nodes = gains.current;
+    const playing = players.current;
+    let closed = false;
     const ready = context.audioWorklet.addModule('./player.worklet.js');
-    if (audio.output !== 'default') void (context as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(audio.output).catch(() => {});
+    routeTo(context, audio.output);
+    // Kendi bas-konuş tıkırtısı ayrı bir düğümden çalınır; diğer pilotun sesine karışmaz.
+    void ready.then(() => {
+      if (closed) return;
+      sidetone.current = createPlayer(context, { ...effect.current, effect: 'normal' });
+      sidetone.current.connect(context.destination);
+    }, () => {});
     const open = (index: number): { decoder: AudioDecoder; last: number } => {
-      const player = new AudioWorkletNode(context, 'cofly-player', { numberOfInputs: 0, outputChannelCount: [1] });
+      const player = createPlayer(context, effect.current);
+      playing.add(player);
       const gain = context.createGain();
       gain.gain.value = volumesRef.current[index] ?? 1;
       player.connect(gain).connect(context.destination);
@@ -128,7 +154,6 @@ export function useVoice(audio: Settings['audio'], active: boolean): Voice {
       members.set(index, member);
       return member;
     };
-    let closed = false;
     const off = window.cofly.onVoice((from, frame) => void ready.then(() => {
       if (closed || frame.length < 2) return;
       const member = members.get(from) ?? open(from);
@@ -142,9 +167,20 @@ export function useVoice(audio: Settings['audio'], active: boolean): Voice {
       off();
       for (const { decoder } of members.values()) if (decoder.state !== 'closed') decoder.close();
       nodes.clear();
+      playing.clear();
+      sidetone.current = null;
       void context.close();
     };
   }, [active, audio.output]);
+
+  useEffect(() => {
+    for (const player of players.current) player.port.postMessage(describeEffect({ effect: audio.effect, effectLevel: audio.effectLevel, pttTones: audio.pttTones }));
+  }, [audio.effect, audio.effectLevel, audio.pttTones]);
+  const spoke = useRef(false);
+  useEffect(() => {
+    if (sending !== spoke.current && audio.mode === 'ptt' && audio.pttTones && audio.effect !== 'normal') sidetone.current?.port.postMessage({ click: sending ? 'open' : 'close' });
+    spoke.current = sending;
+  }, [sending, audio.mode, audio.pttTones, audio.effect]);
 
   const setVolume = useCallback((index: number, volume: number) => {
     const gain = gains.current.get(index);
@@ -158,7 +194,7 @@ export function useVoice(audio: Settings['audio'], active: boolean): Voice {
   return { active, transmitting: sending, muted, denied, level, setMuted, setTalking: setHeld, volumeOf: (i) => volumes[i] ?? 1, setVolume };
 }
 
-function loudness(data: AudioData): number {
+export function loudness(data: AudioData): number {
   const samples = new Float32Array(data.numberOfFrames);
   data.copyTo(samples, { planeIndex: 0, format: 'f32-planar' });
   let sum = 0;

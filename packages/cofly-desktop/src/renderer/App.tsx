@@ -8,7 +8,8 @@ import { CrewPage } from './pages/CrewPage.js';
 import { Dashboard } from './pages/Dashboard.js';
 import { DiagnosticsPage } from './pages/DiagnosticsPage.js';
 import { FlightPlanPage } from './pages/FlightPlanPage.js';
-import { SettingsPage } from './pages/SettingsPage.js';
+import { SettingsPage, type SectionId } from './pages/SettingsPage.js';
+import { Button } from './ui.js';
 import { useVoice } from './voice.js';
 
 const PAGES = [
@@ -20,6 +21,8 @@ export function App({ initial }: { initial: AppState }): JSX.Element {
   const [state, setState] = useState(initial);
   const [page, setPage] = useState<(typeof PAGES)[number]['id']>('dashboard');
   const [notice, setNotice] = useState<string | null>(null);
+  const [section, setSection] = useState<SectionId | undefined>();
+  const [hiddenUpdate, setHiddenUpdate] = useState<string | null>(null);
   const main = useRef<HTMLElement>(null);
   useEffect(() => window.cofly.onState(setState), []);
   const t = useMemo(() => createTranslator(state.settings.language, state.systemLanguage), [state.settings.language, state.systemLanguage]);
@@ -49,18 +52,32 @@ export function App({ initial }: { initial: AppState }): JSX.Element {
   };
   const context: AppContextValue = { state, t, voice, me, others, run, save };
   const View = PAGES.find((p) => p.id === page)!.view;
+  const openPage = (id: typeof page, target?: SectionId): void => {
+    setSection(target);
+    setPage(id);
+  };
+  // Uçuş sırasında araya girmesin: bildirim yalnızca oturum yokken görünür.
+  const { update } = state;
+  const updateKey = update.error === 'update.notInstalled' ? 'error' : update.phase === 'available' || update.phase === 'ready' ? update.version : null;
+  const showUpdate = updateKey !== null && updateKey !== hiddenUpdate && state.engine.status === 'idle' && !(page === 'settings' && section === 'update');
   return (
     <AppContext.Provider value={context}>
       <header className="topbar">
         <div className="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 14a11 11 0 0 1 22 0" /><path d="M2 18h9l3 4 3-4h9" /></svg>CoFly{state.mock && <span className="mock">{t('app.mock')}</span>}</div>
         <nav aria-label={t('nav.label')}>
-          {PAGES.map(({ id, icon: Icon }) => <button key={id} type="button" aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}><Icon size={18} aria-hidden="true" /><span>{t(`nav.${id}`)}</span></button>)}
+          {PAGES.map(({ id, icon: Icon }) => <button key={id} type="button" aria-current={page === id ? 'page' : undefined} onClick={() => openPage(id)}><Icon size={18} aria-hidden="true" /><span>{t(`nav.${id}`)}</span></button>)}
         </nav>
       </header>
       <main ref={main} data-page={page}>
         <TransferPrompt />
-        {error && <div className="notice" role="alert"><p>{t.error(error)}</p><button type="button" aria-label={t('app.dismiss')} onClick={dismiss}><X size={18} /></button></div>}
-        <PageBoundary key={page} text={t.error('internal')}><View /></PageBoundary>
+        {error && <div className="notice" role="alert"><p>{t.error(error, notice ? undefined : lastError?.detail)}</p><button type="button" aria-label={t('app.dismiss')} onClick={dismiss}><X size={18} /></button></div>}
+        {showUpdate && (
+          <div className="notice notice-update" role="status">
+            <p>{updateKey === 'error' ? t.error('update.notInstalled') : t('update.available', { v: update.version ?? '' })}</p>
+            <div className="row"><Button onClick={() => openPage('settings', 'update')}>{t('update.show')}</Button><button type="button" aria-label={t('app.dismiss')} onClick={() => setHiddenUpdate(updateKey)}><X size={18} /></button></div>
+          </div>
+        )}
+        <PageBoundary key={`${page}${section ?? ''}`} text={t.error('internal')}><View section={section} /></PageBoundary>
       </main>
     </AppContext.Provider>
   );

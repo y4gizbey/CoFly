@@ -1,4 +1,4 @@
-import type { ControlValue } from '@cofly/protocol';
+import type { ControlValue, Presence } from '@cofly/protocol';
 import type { ControlMeta, SimPort } from './port.js';
 
 const CONVERGE_MS = 600;
@@ -6,6 +6,8 @@ const MAX_ATTEMPTS = 3;
 const PRESS_ECHO_MS = 350;
 const PRESS_GAP_MS = 150;
 const KEY_GAP_MS = 130;
+/** Son tuştan sonra MCDU sayfasının oturması için beklenen süre. */
+const LANE_SETTLE_MS = 900;
 const AXIS_SEND_MS = 40;
 const AXIS_SETTLE_MS = 200;
 const AXIS_GIVE_UP_MS = 2500;
@@ -37,6 +39,8 @@ export class ControlSync {
   private readonly unconfirmed = new Map<string, number>();
   private readonly pressEcho = new Map<string, number>();
   private readonly pressQueue: string[] = [];
+  /** Tuşları süren şeritler: until dolunca, son tuşu basan taraf hangisiyse onun durumu geçerli olur. */
+  private readonly lanes = new Map<string, { until: number; led: boolean }>();
   private readonly axisOut = new Map<string, AxisOut>();
   /** Katılanın gönderdiği, host sırasındaki yeri henüz bilinmeyen son kol değeri. */
   private readonly axisSent = new Map<string, number>();
@@ -60,6 +64,7 @@ export class ControlSync {
     private readonly now: () => number,
     /** Komutların sırasını bu taraf mı belirliyor (host). */
     private readonly orders: boolean,
+    private readonly presenceOf: (member: string) => Presence | undefined = () => undefined,
   ) {}
 
   /** Yerel kokpitin o anki durumunu oturumun başlangıç durumu olarak alır. */
@@ -76,7 +81,7 @@ export class ControlSync {
 
   reset(): void {
     for (const map of [this.known, this.revisions, this.writes, this.unconfirmed, this.axisOut, this.axisSent, this.axisIn,
-      this.axisSeen, this.derivedIn, this.derivedOut, this.diverged]) map.clear();
+      this.axisSeen, this.derivedIn, this.derivedOut, this.diverged, this.lanes]) map.clear();
     this.pressQueue.length = 0;
     this.active = false;
   }
@@ -116,6 +121,8 @@ export class ControlSync {
   }
 
   private localState(meta: ControlMeta, value: number): void {
+    // Tuşlar aktarılırken geçilen ara sayfalar pilotun seçimi değildir.
+    if (meta.lane && this.lanes.has(meta.lane)) return;
     const pending = this.writes.get(meta.id);
     if (pending) {
       if (near(value, pending.target, meta)) this.writes.delete(meta.id);
@@ -151,12 +158,14 @@ export class ControlSync {
   localPress(id: string): void {
     const meta = this.port.controls.get(id);
     if (!meta || (meta.kind !== 'press' && meta.kind !== 'key')) return;
-    if (this.now() < (this.pressEcho.get(id) ?? -Infinity)) return;
+    if (meta.kind === 'press' && this.now() < (this.pressEcho.get(id) ?? -Infinity)) return;
     if (!this.active) {
       if (meta.kind === 'key') this.up.missedKey(id);
       return;
     }
     this.lastPressAt = this.now();
+    const lane = meta.lane ? this.lanes.get(meta.lane) : undefined;
+    if (lane) Object.assign(lane, { until: this.now() + LANE_SETTLE_MS, led: true });
     this.up.press(id);
   }
 
@@ -179,6 +188,7 @@ export class ControlSync {
   private apply(meta: ControlMeta, value: number): void {
     this.known.set(meta.id, value);
     this.diverged.delete(meta.id);
+    if (meta.lane && this.lanes.has(meta.lane)) return;
     if (near(this.port.read(meta.id), value, meta)) {
       this.writes.delete(meta.id);
       return;
@@ -190,7 +200,14 @@ export class ControlSync {
   remotePress(id: string, by: string): void {
     const kind = this.port.controls.get(id)?.kind;
     if (!this.active || by === this.self() || (kind !== 'press' && kind !== 'key')) return;
+    if (kind === 'press' && !this.port.mayPress(id, this.presenceOf(by))) return;
+    this.enqueue(id);
+  }
+
+  private enqueue(id: string): void {
     this.pressQueue.push(id);
+    const lane = this.port.controls.get(id)?.lane;
+    if (lane) this.lanes.set(lane, { until: this.now() + LANE_SETTLE_MS, led: false });
   }
 
   remoteAxis(id: string, value: number, by: string, n: number): void {
@@ -230,6 +247,7 @@ export class ControlSync {
   applySnapshot(values: ControlValue[], journal: string[]): void {
     this.reset();
     this.active = true;
+    for (const key of journal) this.enqueue(key);
     const byId = new Map(values.map((v) => [v[0], v]));
     // Katalog sırası kullanılır: elektrik, hidrolik gibi kaynaklar onlara bağlı düğmelerden önce gelir.
     for (const meta of this.port.controls.values()) {
@@ -242,7 +260,6 @@ export class ControlSync {
         this.axisIn.set(meta.id, { target: entry[1], holdUntil: this.now() + AXIS_SETTLE_MS * 2, since: this.now() });
       } else if (meta.kind === 'derived') this.remoteDerived([[meta.id, entry[1]]]);
     }
-    this.pressQueue.push(...journal);
   }
 
   /** Basılmayı bekleyen MCDU tuşlarını kuyruktan alır. */
@@ -258,6 +275,7 @@ export class ControlSync {
     if (!this.active) return;
     const now = this.now();
     this.tickPresses(now);
+    this.tickLanes(now);
     this.tickWrites(now);
     this.tickAxes(now);
     if (this.flying) this.flushDerived(now);
@@ -271,6 +289,27 @@ export class ControlSync {
     this.pressEcho.set(id, now + PRESS_ECHO_MS);
     this.lastPressAt = now;
     this.port.press(id);
+  }
+
+  /** Şerit durulunca sayfalar karşılaştırılır; iki uçağın MCDU'su farklı sayfada kalırsa sonraki tuşlar yanlış alana yazılırdı. */
+  private tickLanes(now: number): void {
+    if (this.lanes.size === 0) return;
+    for (const id of this.pressQueue) {
+      const lane = this.lanes.get(this.port.controls.get(id)?.lane ?? '');
+      if (lane) lane.until = now + LANE_SETTLE_MS;
+    }
+    for (const [id, lane] of this.lanes) {
+      if (this.port.isBusy(id)) lane.until = now + LANE_SETTLE_MS;
+      if (now < lane.until) continue;
+      this.lanes.delete(id);
+      for (const meta of this.port.controls.values()) {
+        if (meta.lane !== id || meta.kind !== 'state') continue;
+        const value = lane.led ? this.port.read(meta.id) : this.known.get(meta.id);
+        if (value === undefined) continue;
+        if (lane.led) this.localState(meta, value);
+        else this.apply(meta, value);
+      }
+    }
   }
 
   private tickWrites(now: number): void {

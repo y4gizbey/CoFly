@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Heart } from 'lucide-react';
-import { SPONSOR_URL, type CatalogInfo, type SettingsPatch } from '../../shared/api.js';
+import { SPONSOR_URL, type CatalogInfo, type SettingsPatch, type VoiceEffect } from '../../shared/api.js';
 import { useApp } from '../context.js';
-import { Button, Section, Select, Switch, TextField, keyName } from '../ui.js';
+import { useMicTest } from '../micTest.js';
+import { Button, LevelBar, Section, Select, Switch, TextField, keyName } from '../ui.js';
+import { UpdateSettings } from './UpdateSettings.js';
 
-const SECTIONS = ['general', 'connection', 'audio', 'shortcuts', 'performance', 'simulator', 'aircraft', 'about'] as const;
+const SECTIONS = ['general', 'connection', 'audio', 'shortcuts', 'performance', 'simulator', 'aircraft', 'update', 'about'] as const;
 const DEVELOPERS = ['Yağız Efe Ağcahan', 'Rahmi Çınar Sarı', 'Emir Kaya'];
-type SectionId = (typeof SECTIONS)[number];
+export type SectionId = (typeof SECTIONS)[number];
 
-export function SettingsPage(): JSX.Element {
+export function SettingsPage({ section }: { section?: SectionId }): JSX.Element {
   const { t, state } = useApp();
-  const [open, setOpen] = useState<SectionId>('general');
+  const [open, setOpen] = useState<SectionId>(section ?? 'general');
   return (
     <div className="page settings">
       <h1>{t('nav.settings')}</h1>
@@ -36,6 +38,7 @@ function Body({ open }: { open: SectionId }): JSX.Element {
         <TextField label={t('set.name')} hint={t('set.nameHint')} value={s.pilotName} maxLength={24} onCommit={(pilotName) => commit('name', { pilotName })} />
         <Select label={t('set.language')} value={s.language} options={[['system', t('set.langSystem')], ['en', 'English'], ['tr', 'Türkçe']]} onChange={(language) => commit('language', { language })} />
         <Switch label={t('set.autoSeat')} hint={t('set.autoSeatHint')} checked={s.autoSeat} onChange={(autoSeat) => commit('seat', { autoSeat })} />
+        <Switch label={t('set.shareAtc')} hint={t('set.shareAtcHint')} checked={s.shareAtc} onChange={(shareAtc) => commit('atc', { shareAtc })} />
         <TextField label={t('set.marker')} hint={t('set.markerHint')} value={s.avatarModel} maxLength={128} onCommit={(avatarModel) => commit('marker', { avatarModel })} />
       </>
     );
@@ -65,6 +68,7 @@ function Body({ open }: { open: SectionId }): JSX.Element {
       </>
     );
     case 'aircraft': return <AircraftProfiles />;
+    case 'update': return <UpdateSettings />;
     case 'about': return (
       <>
         <p><strong>CoFly</strong> <span className="muted">{t('set.version', { v: state.version })}</span></p>
@@ -100,6 +104,43 @@ function AudioSettings({ commit }: { commit(field: string, patch: SettingsPatch)
       <Switch label={t('set.noise')} checked={audio.noiseSuppression} onChange={(noiseSuppression) => commit('noise', { audio: { noiseSuppression } })} />
       <Switch label={t('set.echo')} checked={audio.echoCancellation} onChange={(echoCancellation) => commit('echo', { audio: { echoCancellation } })} />
       <Switch label={t('set.gain')} checked={audio.autoGain} onChange={(autoGain) => commit('gain', { audio: { autoGain } })} />
+      <VoiceCharacter commit={commit} />
+    </>
+  );
+}
+
+const EFFECTS: VoiceEffect[] = ['normal', 'intercom', 'radio'];
+function VoiceCharacter({ commit }: { commit(field: string, patch: SettingsPatch): void }): JSX.Element {
+  const { state, t } = useApp();
+  const { audio } = state.settings;
+  const mic = useMicTest(audio);
+  const id = useId();
+  const [level, setLevel] = useState(audio.effectLevel);
+  useEffect(() => setLevel(audio.effectLevel), [audio.effectLevel]);
+  const saveLevel = (): void => { if (level !== audio.effectLevel) commit('effectLevel', { audio: { effectLevel: level } }); };
+  return (
+    <>
+      <h3>{t('fx.title')}</h3>
+      <Select label={t('fx.mode')} hint={t(`fx.${audio.effect}Hint`)} value={audio.effect} options={EFFECTS.map((e): [VoiceEffect, string] => [e, t(`fx.${e}`)])} onChange={(effect) => commit('effect', { audio: { effect } })} />
+      {audio.effect !== 'normal' && (
+        <>
+          <div className="field">
+            <label htmlFor={id}>{t('fx.level')}</label>
+            <div className="range"><input id={id} type="range" min={10} max={100} step={5} value={level} onChange={(e) => setLevel(Number(e.target.value))} onPointerUp={saveLevel} onKeyUp={saveLevel} onBlur={saveLevel} /><output className="mono" htmlFor={id}>%{level}</output></div>
+          </div>
+          <Switch label={t('fx.tones')} hint={t('fx.tonesHint')} checked={audio.pttTones} onChange={(pttTones) => commit('tones', { audio: { pttTones } })} />
+        </>
+      )}
+      <div className="field">
+        <span className="label">{t('fx.test')}</span>
+        <div className="row">
+          {mic.phase === 'idle' ? <Button onClick={mic.record}>{t('fx.record')}</Button> : <Button onClick={mic.stop}>{t('fx.stop')}</Button>}
+          <Button disabled={!mic.recorded || mic.phase !== 'idle'} onClick={mic.play}>{t('fx.replay')}</Button>
+        </div>
+        {mic.phase === 'recording' && <LevelBar level={mic.level} label={t('voice.level')} />}
+        <p className={mic.denied ? 'hint error' : 'hint'} role="status">{t(mic.denied ? 'set.micDenied' : mic.phase === 'recording' ? 'fx.recording' : mic.phase === 'playing' ? 'fx.playing' : 'fx.testHint')}</p>
+      </div>
+      <p className="hint">{t('fx.local')}</p>
     </>
   );
 }

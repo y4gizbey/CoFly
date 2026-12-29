@@ -1,4 +1,5 @@
 import type { AvatarPose, Pose } from '@cofly/protocol';
+import type { ThrottleCalibration } from './throttleCalibration.js';
 
 export type RawMotion = Omit<Pose, 'epoch' | 'seq'>;
 export interface RawFrame { motion: RawMotion; groundFt: number; cameraState: number; avatar: boolean }
@@ -32,8 +33,12 @@ export interface SimTransport {
   sendEvent(name: string, value: number, index?: number): void;
   setInput(name: string, value: number): void;
   setFrozen(frozen: boolean): void;
+  /** Takip sürerken uçağın kendi A/THR'sinin gaz yazmasını durduran değişkeni 0'da tutar; null bırakır. */
+  muteAutothrust(name: string | null): void;
   writeMotion(pose: Pose): void;
   setPilotCamera(option: number): void;
   setAvatarObject(key: number, title: string, pose: AvatarPose | null): void;
   bindPushToTalk(input: string | null): void;
+  /** Uçağın bu bilgisayardaki gaz ekseni aralıkları. */
+  throttleCalibration(): ThrottleCalibration;
 }

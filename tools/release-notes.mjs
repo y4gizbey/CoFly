@@ -1,6 +1,7 @@
 // Sürüm notlarını CHANGELOG.md'den üretir: node tools/release-notes.mjs v1.2.3 <kurulum dosyası> <çıktı>
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { PROTOCOL_MAJOR, PROTOCOL_MINOR } from '../packages/cofly-protocol/dist/index.js';
 import pkg from '../package.json' with { type: 'json' };
 
 const [tag, installer, output] = process.argv.slice(2);
@@ -20,7 +21,9 @@ Kurulum dosyası imzalı değildir; Windows SmartScreen uyarı gösterebilir.
 
 ## Bilinen sınırlar
 
-Geliştiriciler iki gerçek simülatörle, farklı ağlar üzerinden ortak uçuşu denedi. [Tam liste](${docs}/KNOWN_LIMITATIONS.md), [desteklenen kontroller](${docs}/AIRCRAFT_SUPPORT.md)
+Denenmeyenler ve uçağın izin vermedikleri: [tam liste](${docs}/KNOWN_LIMITATIONS.md), [desteklenen kontroller](${docs}/AIRCRAFT_SUPPORT.md)
 
 SHA-256: \`${hash}\`
+
+<!-- protocol: ${PROTOCOL_MAJOR}.${PROTOCOL_MINOR} -->
 `);

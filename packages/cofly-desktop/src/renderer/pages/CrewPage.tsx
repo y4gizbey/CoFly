@@ -1,9 +1,8 @@
 import { Mic, MicOff } from 'lucide-react';
-import { useEffect, useRef } from 'react';
 import type { Seat } from '@cofly/protocol';
 import { FlightControl } from '../FlightControl.js';
 import { useApp } from '../context.js';
-import { Button, Section, keyName } from '../ui.js';
+import { Button, LevelBar, Section, keyName } from '../ui.js';
 
 const SEATS: { seat: Seat; key: 'crew.seatLeft' | 'crew.seatRight' | 'crew.seatJump' }[] = [
   { seat: 'left', key: 'crew.seatLeft' }, { seat: 'right', key: 'crew.seatRight' }, { seat: 'jump', key: 'crew.seatJump' },
@@ -67,7 +66,7 @@ function Intercom(): JSX.Element {
         )}
         <Button aria-pressed={voice.muted} onClick={() => voice.setMuted(!voice.muted)}>{voice.muted ? <MicOff size={18} /> : <Mic size={18} />}{t(voice.muted ? 'voice.unmute' : 'voice.mute')}</Button>
       </div>
-      <LevelMeter />
+      <LevelBar level={voice.level} label={t('voice.level')} />
       <p className={voice.denied ? 'hint error' : 'hint'} role="status">{status}</p>
       {others.map((m) => (
         <div key={m.id} className="volume">
@@ -78,15 +77,4 @@ function Intercom(): JSX.Element {
       ))}
     </Section>
   );
-}
-
-/** Seviye saniyede birçok kez değiştiği için React durumuna değil doğrudan öğeye yazılır. */
-function LevelMeter(): JSX.Element {
-  const { t, voice } = useApp();
-  const bar = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const timer = setInterval(() => { if (bar.current && !document.hidden) bar.current.style.transform = `scaleX(${voice.level.current.toFixed(2)})`; }, 100);
-    return () => clearInterval(timer);
-  }, [voice.level]);
-  return <div className="meter" role="img" aria-label={t('voice.level')}><span ref={bar} /></div>;
 }

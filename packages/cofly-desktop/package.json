@@ -1,7 +1,7 @@
 {
   "name": "@cofly/desktop",
   "productName": "CoFly",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "CoFly - Shared cockpit for Microsoft Flight Simulator 2024",
   "author": "Yağız Efe Ağcahan, Rahmi Çınar Sarı, Emir Kaya",
   "private": true,
@@ -13,7 +13,7 @@
     "build": "npm run typecheck && npm run build:main && vite build",
     "dev": "npm run build:main && vite build && electron .",
     "dev:pair": "npm run build:main && vite build && node scripts/dev-pair.mjs",
-    "test": "tsx --test src/main/*.test.ts",
+    "test": "tsx --test src/main/*.test.ts src/renderer/*.test.ts",
     "package:win": "npm run build && node scripts/package.mjs",
     "test:ui": "tsx --test src/e2e.test.ts",
     "assets": "electron scripts/render-assets.cjs"

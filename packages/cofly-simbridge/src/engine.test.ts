@@ -16,6 +16,15 @@ const cleanups: (() => unknown)[] = [];
 after(async () => { for (const c of cleanups.reverse()) await c(); setTimeout(() => process.exit(), 600).unref(); });
 
 let discovery = 48100;
+test('önceki CoFly çöktüğü için donmuş kalan uçak yeni bağlantıda serbest kalır', async () => {
+  const sim = new MockTransport();
+  sim.frozen = true;
+  const port = new SimAdapter(sim);
+  port.start();
+  cleanups.push(() => port.stop());
+  await until('uçak', () => port.presence.sim === 'ready');
+  assert.equal(sim.frozen, false);
+});
 async function pilot(options: { relayUrl?: string | null; discoveryPort?: number; p2p?: boolean }, fresh = true) {
   const sim = new MockTransport();
   sim.loadedFresh = fresh;

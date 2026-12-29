@@ -3,8 +3,8 @@ import { dirname } from 'node:path';
 import type { Settings, SettingsPatch } from '../shared/api.js';
 
 export const DEFAULTS: Settings = {
-  language: 'system', pilotName: '', internet: true, relayUrl: '', p2p: true, simbriefId: '', autoSeat: true, avatarModel: '', simPath: '', uiRate: 4,
-  audio: { input: 'default', output: 'default', mode: 'ptt', pttKey: 'KeyV', pttSim: '', noiseSuppression: true, echoCancellation: true, autoGain: true },
+  language: 'system', pilotName: '', internet: true, relayUrl: '', p2p: true, simbriefId: '', autoSeat: true, shareAtc: true, avatarModel: '', simPath: '', uiRate: 4,
+  audio: { input: 'default', output: 'default', mode: 'ptt', pttKey: 'KeyV', pttSim: '', noiseSuppression: true, echoCancellation: true, autoGain: true, effect: 'normal', effectLevel: 70, pttTones: false },
 };
 
 type Check = (value: unknown) => boolean;
@@ -14,11 +14,12 @@ const oneOf = (...options: unknown[]): Check => (v) => options.includes(v);
 
 const TOP: Record<keyof Omit<Settings, 'audio'>, Check> = {
   language: oneOf('system', 'en', 'tr'), pilotName: str(24), relayUrl: (v) => typeof v === 'string' && (v === '' || isRelayUrl(v)),
-  internet: bool, p2p: bool, simbriefId: str(64, /^[\w.\- ]+$/), autoSeat: bool, avatarModel: str(128), simPath: str(512), uiRate: oneOf(2, 4, 10),
+  internet: bool, p2p: bool, simbriefId: str(64, /^[\w.\- ]+$/), autoSeat: bool, shareAtc: bool, avatarModel: str(128), simPath: str(512), uiRate: oneOf(2, 4, 10),
 };
 const AUDIO: Record<keyof Settings['audio'], Check> = {
   input: str(256), output: str(256), mode: oneOf('ptt', 'open'), pttKey: str(32, /^[A-Za-z0-9]+$/), pttSim: str(64, /^[\w: +\-]+$/),
   noiseSuppression: bool, echoCancellation: bool, autoGain: bool,
+  effect: oneOf('normal', 'intercom', 'radio'), effectLevel: (v) => Number.isInteger(v) && (v as number) >= 10 && (v as number) <= 100, pttTones: bool,
 };
 
 /** Şifresiz bağlantı yalnızca aynı makine veya yerel ağdaki relay için kabul edilir. */

@@ -1,11 +1,12 @@
 import { CoFlyEngine, EngineError, type EngineOptions } from '@cofly/engine';
 import { MockTransport, SimAdapter, SimConnectTransport } from '@cofly/simbridge';
-import type { Seat, TransferAction } from '@cofly/protocol';
+import { CLEARANCE_FIELDS, type ClearanceField, type Seat, type TransferAction } from '@cofly/protocol';
 import type { AppState, CatalogInfo, McduImport, Result, Settings } from '../shared/api.js';
 import { initPageFields, keySequence, typeKeys } from './mcduTyping.js';
 import type { SettingsStore } from './settings.js';
 import { SimBriefError, fetchFlightPlan } from './simbrief.js';
 import { findSimInstalls } from './simPaths.js';
+import type { Updater } from './updater.js';
 
 const ok: Result = { ok: true, value: null };
 const fail = (code: string): { ok: false; code: string } => ({ ok: false, code });
@@ -21,7 +22,7 @@ export class Controller {
   onChange: () => void = () => {};
   onPushToTalk: (down: boolean) => void = () => {};
 
-  constructor(private readonly store: SettingsStore, private readonly info: { version: string; systemLanguage: 'en' | 'tr'; mock: boolean }) {
+  constructor(private readonly store: SettingsStore, private readonly info: { version: string; systemLanguage: 'en' | 'tr'; mock: boolean }, private readonly updater: Updater) {
     this.sim = new SimAdapter(info.mock ? new MockTransport() : new SimConnectTransport());
     const s = store.current;
     this.engine = new CoFlyEngine({ port: this.sim, appVersion: info.version, ...networkOf(s) });
@@ -42,6 +43,7 @@ export class Controller {
     const s = this.store.current;
     this.engine.configure(networkOf(s));
     this.sim.avatarModel = s.avatarModel;
+    this.sim.shareAtc = s.shareAtc;
     this.sim.bindPushToTalk(s.audio.mode === 'ptt' && s.audio.pttSim ? s.audio.pttSim : null);
   }
 
@@ -56,18 +58,25 @@ export class Controller {
   }
 
   get state(): AppState {
-    return { ...this.info, engine: this.engine.state, settings: this.store.current, sims: this.sims, mcdu: this.mcdu };
+    return { ...this.info, engine: this.engine.state, settings: this.store.current, sims: this.sims, mcdu: this.mcdu, update: this.updater.state };
   }
 
   async createSession(): Promise<Result<string>> {
+    if (this.updater.state.phase === 'installing') return fail('update.closing');
     try { return { ok: true, value: await this.engine.createSession(this.store.current.pilotName) }; } catch (e) { return fail(codeOf(e)); }
   }
   async joinSession(code: unknown): Promise<Result> {
     if (typeof code !== 'string' || code.length > 64) return fail('join.badCode');
+    if (this.updater.state.phase === 'installing') return fail('update.closing');
     try {
       await this.engine.joinSession(code, this.store.current.pilotName);
       return ok;
-    } catch (e) { return fail(codeOf(e)); }
+    } catch (e) {
+      const code = codeOf(e);
+      // Sürüm farkında çözüm güncellemedir; kullanıcı ayrıca aramak zorunda kalmasın.
+      if (code.startsWith('join.version')) void this.updater.check(true);
+      return fail(code);
+    }
   }
   leaveSession(): Result {
     this.typing?.abort();
@@ -83,6 +92,32 @@ export class Controller {
     this.engine.resync();
     return ok;
   }
+  setClearance(field: unknown, value: unknown): Result {
+    if (!CLEARANCE_FIELDS.includes(field as ClearanceField) || typeof value !== 'string' || value.length > 200) return fail('request.invalid');
+    if (!this.engine.state.session) return fail('atc.noSession');
+    this.engine.setClearance(field as ClearanceField, value, this.store.current.pilotName);
+    return ok;
+  }
+
+  checkUpdate(): Result {
+    void this.updater.check();
+    return ok;
+  }
+  downloadUpdate(): Result {
+    void this.updater.download();
+    return ok;
+  }
+  cancelUpdate(): Result {
+    this.updater.cancel();
+    return ok;
+  }
+  /** Oturum açıkken kurulum başlatılmaz: uygulamanın kapanması diğer pilotu uçuşun ortasında bırakır. */
+  async installUpdate(): Promise<Result> {
+    if (this.engine.state.status !== 'idle') return fail('update.inSession');
+    await this.updater.install();
+    return ok;
+  }
+
   setSeat(seat: unknown): Result {
     if (!['left', 'right', 'jump'].includes(seat as string)) return fail('request.invalid');
     this.sim.setSeat(seat as Seat, true);
@@ -92,8 +127,8 @@ export class Controller {
   async importSimBrief(): Promise<Result<AppState['engine']['plan'] & object>> {
     try {
       const plan = await fetchFlightPlan(this.store.current.simbriefId);
-      this.engine.sharePlan(plan);
-      this.engine.log.add('info', 'simbrief.imported', { origin: plan.origin, destination: plan.destination });
+      const isNew = this.engine.sharePlan(plan, this.store.current.pilotName);
+      this.engine.log.add('info', isNew ? 'simbrief.imported' : 'simbrief.unchanged', { origin: plan.origin, destination: plan.destination });
       return { ok: true, value: plan };
     } catch (e) {
       const code = e instanceof SimBriefError ? e.code : 'simbrief.invalid';
@@ -158,6 +193,7 @@ export class Controller {
 
   dispose(): void {
     this.typing?.abort();
+    this.updater.dispose();
     this.engine.dispose();
     this.sim.stop();
   }

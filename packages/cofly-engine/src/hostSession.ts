@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import {
-  decodeAvatar, decodePose, encodeAvatar, encodePose, parsePeerMessage,
-  type AvatarPose, type ControlTransfer, type CrewMember, type FastKind, type FlightPlan, type HostMessage, type PeerMessage, type Pose,
-  type Presence, type SecureLink, type SessionState, type Snapshot, type TransferAction,
+  decodeAvatar, decodePose, encodeAvatar, encodePose, parsePeerMessage, planIdOf,
+  type AvatarPose, type Clearance, type ClearanceField, type ControlTransfer, type CrewMember, type FastKind, type HostMessage, type PeerMessage, type Pose,
+  type Presence, type SecureLink, type SessionState, type SharedPlan, type Snapshot, type TransferAction,
 } from '@cofly/protocol';
 import { ControlSync } from './controlSync.js';
 import { FlightLoop } from './flightLoop.js';
@@ -30,7 +30,8 @@ interface Peer {
 
 export interface SessionCallbacks {
   changed(): void;
-  plan(plan: FlightPlan): void;
+  plan(shared: SharedPlan): void;
+  clearance(clearance: Clearance): void;
   voice(from: number, frame: Uint8Array): void;
   signal(peerId: string, message: Extract<PeerMessage, { t: 'signal' }>): void;
   peerReady(peerId: string, link: SecureLink): void;
@@ -46,12 +47,14 @@ export class HostSession {
   private readonly leases = new Map<string, { holder: string; until: number; v: number; n: number }>();
   private revision = 0;
   private transferDeadline = 0;
-  private plan: FlightPlan | null = null;
 
   constructor(
     private readonly port: SimPort, name: string, private readonly appVersion: string,
     private readonly log: EventLog, private readonly cb: SessionCallbacks, private readonly now: () => number,
     private readonly history = new KeyHistory(),
+    /** Oturum açılmadan önce alınan plan da katılan pilota gider. */
+    private plan: SharedPlan | null = null,
+    private clearance: Clearance | null = null,
   ) {
     this.state = {
       epoch: 1, flying: HOST_ID, transfer: null,
@@ -63,7 +66,7 @@ export class HostSession {
       missedKey: (id) => this.history.add(id),
       axis: (id, v, n, settled) => this.orderAxis(HOST_ID, id, v, n, settled),
       derived: (values) => this.broadcastSynced({ t: 'derived', epoch: this.state.epoch, values }),
-    }, now, true);
+    }, now, true, (id) => this.member(id));
     this.flight = new FlightLoop(port, now);
     this.flight.setAuthority(true, 1);
     this.controls.adoptLocal();
@@ -85,8 +88,8 @@ export class HostSession {
 
   private welcome(link: SecureLink, hello: Extract<PeerMessage, { t: 'hello' }>): void {
     const refuse = (reason: 'full' | 'catalog'): void => {
-      link.send({ t: 'refused', reason } satisfies HostMessage);
-      this.log.add('warning', `session.refused.${reason}`, { name: hello.name });
+      link.send({ t: 'refused', reason, app: this.appVersion } satisfies HostMessage);
+      this.log.add('warning', `session.refused.${reason}`, { name: cleanName(hello.name), theirs: hello.app, mine: this.appVersion });
       setTimeout(() => link.close(reason), 500);
     };
     if (hello.catalog !== this.port.catalogId) return refuse('catalog');
@@ -117,8 +120,9 @@ export class HostSession {
     link.onReliable = (raw) => this.receive(p, raw);
     link.onFast = (kind, body) => this.receiveFast(p, kind, body);
     link.onClose = (reason) => { if (p.link === link) this.lost(p, reason); };
-    link.send({ t: 'welcome', you: id, token: p.token, app: this.appVersion, state: this.state } satisfies HostMessage);
-    if (this.plan) link.send({ t: 'plan', plan: this.plan } satisfies HostMessage);
+    link.send({ t: 'welcome', you: id, token: p.token, app: this.appVersion, planId: this.plan?.id ?? null, state: this.state } satisfies HostMessage);
+    if (this.plan && this.plan.id !== hello.planId) link.send({ t: 'plan', shared: this.plan } satisfies HostMessage);
+    if (this.clearance) link.send({ t: 'clearance', clearance: this.clearance } satisfies HostMessage);
     this.log.add('info', 'crew.joined', { name: p.member.name });
     this.publish();
     this.syncIfReady(p);
@@ -177,7 +181,8 @@ export class HostSession {
       case 'transfer': this.transfer(id, message.action, message.to); break;
       case 'presence': this.presence(peer, message.presence); break;
       case 'resync': this.requestResync(id); break;
-      case 'plan': if (peer.member.role !== 'observer') this.setPlan(message.plan); break;
+      case 'plan': if (peer.member.role !== 'observer') this.setPlan({ ...message.shared, by: peer.member.name }); break;
+      case 'clearance': if (peer.member.role !== 'observer') this.setClearance(message.field, message.value, peer.member.name); break;
       case 'signal': this.cb.signal(id, message); break;
       case 'bye': {
         const link = peer.link;
@@ -364,10 +369,20 @@ export class HostSession {
     this.syncIfReady(peer);
   }
 
-  setPlan(plan: FlightPlan): void {
-    this.plan = plan;
-    this.cb.plan(plan);
-    this.broadcast({ t: 'plan', plan });
+  /** Aynı anda gelen iki plandan son sıralanan geçerlidir; gönderene de yollanır ki iki taraf aynı planda kalsın. */
+  setPlan(shared: SharedPlan): void {
+    if (shared.id === this.plan?.id || shared.id !== planIdOf(shared.plan)) return;
+    this.plan = shared;
+    this.cb.plan(shared);
+    this.broadcast({ t: 'plan', shared });
+  }
+
+  /** Alanlar tek tek sıralanır; iki pilot aynı anda farklı alanları yazınca biri ötekini silmez. */
+  setClearance(field: ClearanceField, value: string, by: string): void {
+    const clearance: Clearance = { by, fields: { ...(this.clearance?.fields ?? emptyClearance()), [field]: value } };
+    this.clearance = clearance;
+    this.cb.clearance(clearance);
+    this.broadcast({ t: 'clearance', clearance });
   }
 
   // ---- Yerel simülatörden gelenler ----
@@ -423,4 +438,5 @@ export class HostSession {
   }
 }
 
+export const emptyClearance = (): Clearance['fields'] => ({ atis: '', runway: '', squawk: '', altitude: '', frequency: '', route: '', remarks: '' });
 export const cleanName = (name: string): string => name.replace(/[\p{C}<>]/gu, '').trim().slice(0, 32) || 'Pilot';

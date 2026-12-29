@@ -120,6 +120,47 @@ test('ayar değişikliği kaydedilir, geçersiz relay reddedilir', async () => {
   assert.ok(settings.relayUrl.startsWith('ws://127.0.0.1'));
 });
 
+test('ATC izin notu iki pilotta da görünür', async () => {
+  await go(captain, 1);
+  await go(officer, 1);
+  await captain.page.getByLabel('Squawk').fill('4271');
+  await captain.page.getByLabel('Squawk').press('Enter');
+  await officer.page.locator('input[data-field="squawk"][value="4271"]').waitFor();
+  await officer.page.getByLabel('Runway', { exact: true }).fill('34L');
+  await officer.page.getByLabel('Runway', { exact: true }).press('Enter');
+  await captain.page.locator('input[data-field="runway"][value="34L"]').waitFor();
+  assert.equal(await captain.page.getByLabel('Squawk').inputValue(), '4271');
+  await captain.page.getByText('Son düzenleyen: Robin').waitFor();
+  await shot(captain, 'atc');
+});
+
+test('ses karakteri oturum sürerken değişir, mikrofon testi kaydı çalar', async () => {
+  const p = officer.page;
+  await go(officer, 4);
+  await p.getByRole('button', { name: 'Audio' }).click();
+  await p.getByLabel('Mode').selectOption({ label: 'Aviation Radio' });
+  await p.getByLabel('Effect strength').waitFor();
+  await p.getByLabel('Push-to-talk clicks').click();
+  await p.getByRole('button', { name: 'Record 4 seconds' }).click();
+  await p.getByText('Speak now.').waitFor();
+  await p.getByText('Playing your recording.').waitFor();
+  await shot(officer, 'settings-audio');
+  await p.getByRole('button', { name: 'Play again' }).and(p.locator(':enabled')).waitFor();
+  const { audio } = await p.evaluate(async () => (await window.cofly.getState()).settings);
+  assert.deepEqual([audio.effect, audio.pttTones, audio.effectLevel], ['radio', true, 70]);
+});
+
+test('güncelleme ekranı açılır, kaynaktan çalışan uygulama kurulum yapmaz', async () => {
+  const p = officer.page;
+  await go(officer, 4);
+  await p.getByRole('button', { name: 'Updates' }).click();
+  await p.getByRole('button', { name: 'Check for updates' }).waitFor();
+  await p.getByText('It downloads and installs only when you ask').waitFor();
+  await shot(officer, 'settings-update');
+  assert.deepEqual(await p.evaluate(() => window.cofly.downloadUpdate()), { ok: false, code: 'update.notPackaged' });
+  assert.deepEqual(await p.evaluate(() => window.cofly.installUpdate()), { ok: false, code: 'update.inSession' });
+});
+
 test('dar pencerede yatay taşma olmaz ve sayfalar hata vermez', async () => {
   const win = await captain.app.browserWindow(captain.page);
   await win.evaluate((w) => w.setSize(430, 860));

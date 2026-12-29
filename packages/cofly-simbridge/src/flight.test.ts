@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { FlightPlan } from '@cofly/protocol';
+import { sharePlan, type FlightPlan } from '@cofly/protocol';
 import { a320neoV2 } from './a320neoV2.js';
 import { pair, seeded, sleep, until } from './pair.fixture.js';
 
@@ -87,8 +87,8 @@ test('kalkıştan kapanışa ortak uçuş', { timeout: 100_000 }, async (t) => {
       enrouteSeconds: 2700, weightUnit: 'kg', blockFuel: 5200, takeoffFuel: 5000, landingFuel: 3000, zeroFuelWeight: 58000, takeoffWeight: 63000, payload: 14000,
       passengers: 150, generatedAt: null, airac: null, ofpText: null,
     };
-    client.setPlan(plan);
-    await until('plan hostta', () => host.plan?.origin === 'LTBJ' && host.plan.route === 'DCT');
+    client.setPlan(sharePlan(plan, 'Yardımcı'));
+    await until('plan iki tarafta', () => [rig.shared.host, rig.shared.client].every((s) => s.plan?.plan.origin === 'LTBJ' && s.plan.plan.route === 'DCT'));
   });
   await t.test('4 elle MCDU girişi, iki ünite ayrı', async () => {
     await type('a', 1, ['INIT', 'L', 'T', 'B', 'J', 'SLASH', 'L', 'T', 'F', 'M', 'LSK1R']);
@@ -175,10 +175,12 @@ test('kalkıştan kapanışa ortak uçuş', { timeout: 100_000 }, async (t) => {
     await until('yaklaşma konumu', () => near(rig, 60));
   });
   await t.test('16 iniş ve pistten çıkış', async () => {
-    await set('a', { 'engine.thrust1': 100 / 6, 'engine.thrust2': 100 / 6 });
+    await set('a', { 'engine.thrust1': 25, 'engine.thrust2': 25 });
     fly(rig, 'a', { velY: 0, velZ: 180, altFt: 405, pitchDeg: 0, onGround: true });
-    await set('a', { 'engine.thrust1': 0, 'engine.thrust2': 0 });
-    await set('a', { 'engine.thrust1': 100 / 6, 'engine.thrust2': 100 / 6 });
+    a.sim.toggleReverse();
+    await until('ters itki katılanda', () => b.port.read('engine.reverse') === 1);
+    a.sim.toggleReverse();
+    await until('ters itki kapandı', () => b.port.read('engine.reverse') === 0);
     fly(rig, 'a', { velZ: 20, headingDeg: 70 });
     await until('taksi konumu', () => near(rig, 12) && b.sim.motion.onGround);
     fly(rig, 'a', { velZ: 0 });

@@ -1,15 +1,19 @@
 import type { ControlKind } from '@cofly/engine';
 
 export type Datum =
-  | { from: 'var'; name: string; unit: string }
+  /** also: ikisinden biri 1 ise durum 1'dir. equals: değişken bu değerdeyken 1, değilken 0 okunur. */
+  | { from: 'var'; name: string; unit: string; also?: string; equals?: number }
   | { from: 'input'; name: string }
-  /** Gaz kolu. Uçak kolun yerini hiçbir değişkende vermez, okunan değer motorun aldığı komuttur; kol simülatör olaylarından izlenir. */
-  | { from: 'lever'; engine: number };
+  /** Yalnızca simülatör olayıyla duyulan basış. */
+  | { from: 'event'; name: string }
+  /** Gaz kolu. Uçak kolun yerini hiçbir değişkende vermez, okunan değer motorun aldığı komuttur; kol simülatör olaylarından izlenir. mode ve climb, kol henüz oynatılmamışken bulunduğu kademeyi verir. */
+  | { from: 'lever'; engine: number; mode: string; climb: string };
 
 export type Write =
   | { to: 'var'; name: string; unit: string }
   /** Uçağın kendi kokpit eventi (B-event). scale/offset, okunan değeri yazma ölçeğine çevirir. */
-  | { to: 'input'; name: string; scale?: number; offset?: number }
+  /** nonZero: uçak 0'ı yok sayar; sıfır yerine en küçük adım yazılır. */
+  | { to: 'input'; name: string; scale?: number; offset?: number; nonZero?: boolean }
   | { to: 'event'; name: string; encode?: 'plain' | 'bcd16' | 'kohlsman' | 'hertz' | 'position16k' | 'axis16k'; index?: number; /** Değer 0 iken gönderilecek olay. */ zero?: string }
   /** Değeri 1 yapılan, uçağın kendisinin sıfırladığı komut değişkeni. */
   | { to: 'pulse'; name: string }
@@ -39,6 +43,8 @@ export interface ControlDef {
   valid?: [min: number, max: number];
   /** Yerdeyken kilitli duran konum. Uçak yüklenirken geçici olarak görülen başka değerler pilotun seçimi sayılmaz. */
   lockedOnGround?: number;
+  /** Aynı şeritteki tuşlar uçağa tek tek, basılış sırasıyla verilir; şeride bağlı durumlar tuşlar bitince karşılaştırılır. */
+  lane?: string;
   evidence: Evidence;
   note?: string;
 }
@@ -51,9 +57,14 @@ export interface AircraftProfile {
   matches(title: string, model: string): boolean;
   controls: ControlDef[];
   unsupported: UnsupportedControl[];
+  /**
+   * Uçağın A/THR'si etkinken her karede 1 yazdığı değişken. İzleyen uçakta 0'da tutulunca A/THR kopmaz, ışığı ve FMA yazısı kalır,
+   * yalnızca motorlara komut vermez. Bırakılınca kaldığı yerden sürer.
+   */
+  autothrust?: { active: string; control: string };
 }
 
-type Extra = Partial<Pick<ControlDef, 'epsilon' | 'gate' | 'valid' | 'lockedOnGround' | 'note' | 'evidence' | 'pressInput'>>;
+type Extra = Partial<Pick<ControlDef, 'epsilon' | 'gate' | 'valid' | 'lockedOnGround' | 'note' | 'evidence' | 'pressInput' | 'lane'>>;
 const lvar = (name: string): Datum & { from: 'var' } => ({ from: 'var', name: `L:${name}`, unit: 'number' });
 
 /** Profil dosyalarını okunur tutan kısa kurucular. */
@@ -77,6 +88,9 @@ export const build = {
   /** Uçuran taraftan izlenen, fark kalırsa düğmesine basılarak düzeltilen sonuç. */
   derived: (id: string, group: string, en: string, tr: string, variable: string, button: string, x: Extra = {}): ControlDef => ({
     id, group, label: { en, tr }, kind: 'derived', epsilon: 0.5, read: lvar(variable), write: { to: 'toggle', name: `L:${button}` }, evidence: 'documented', ...x }),
+  /** Pilotun gönderdiği simülatör olayını karşı uçakta aynen tekrarlayan basış. */
+  eventPress: (id: string, group: string, en: string, tr: string, event: string, x: Extra = {}): ControlDef => ({
+    id, group, label: { en, tr }, kind: 'press', epsilon: 0.5, read: { from: 'event', name: event }, write: { to: 'event', name: event }, evidence: 'verified', ...x }),
   simvar: (id: string, group: string, en: string, tr: string, kind: ControlKind, name: string, unit: string, write: Write | null, x: Extra = {}): ControlDef => ({
     id, group, label: { en, tr }, kind, epsilon: 0.01, read: { from: 'var', name, unit }, write: write ?? { to: 'var', name, unit }, evidence: 'documented', ...x }),
 };

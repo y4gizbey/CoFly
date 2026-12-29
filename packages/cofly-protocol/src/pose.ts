@@ -22,11 +22,14 @@ export interface Pose {
   elevator: number;
   aileron: number;
   rudder: number;
+  /** Motorların o an aldığı güç komutu (0..1, ters itkide eksi). Kol konumu değil, kol ve A/THR'nin ortak sonucudur. */
+  throttle1: number;
+  throttle2: number;
   onGround: boolean;
 }
 
 const FLOATS = ['altFt', 'aglFt', 'pitchDeg', 'bankDeg', 'headingDeg', 'velX', 'velY', 'velZ', 'rotX', 'rotY', 'rotZ',
-  'elevator', 'aileron', 'rudder'] as const;
+  'elevator', 'aileron', 'rudder', 'throttle1', 'throttle2'] as const;
 export const POSE_SIZE = 4 + 4 + 8 + 8 + 8 + FLOATS.length * 4 + 1;
 
 export function encodePose(pose: Pose): Buffer {
@@ -59,5 +62,6 @@ export function isPlausiblePose(p: Pose): boolean {
   if (!Number.isFinite(p.time) || !FLOATS.every((k) => Number.isFinite(p[k]))) return false;
   return Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 && p.altFt > -2000 && p.altFt < 70000
     && Math.abs(p.pitchDeg) <= 90 && Math.abs(p.bankDeg) <= 180
-    && Math.hypot(p.velX, p.velY, p.velZ) < 2000 && Math.hypot(p.rotX, p.rotY, p.rotZ) < 10;
+    && Math.hypot(p.velX, p.velY, p.velZ) < 2000 && Math.hypot(p.rotX, p.rotY, p.rotZ) < 10
+    && Math.abs(p.throttle1) <= 1.5 && Math.abs(p.throttle2) <= 1.5;
 }

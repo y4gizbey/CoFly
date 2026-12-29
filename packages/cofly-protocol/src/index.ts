@@ -7,6 +7,7 @@ export * from './reliable.js';
 export * from './pose.js';
 export * from './avatar.js';
 export * from './messages.js';
+export * from './planId.js';
 export * from './validate.js';
 export * from './link.js';
 export { acceptLink, openLink } from './connect.js';

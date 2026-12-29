@@ -43,6 +43,14 @@ test('bozuk ayarlar varsayılana döner, geçersiz alanlar reddedilir', () => {
   assert.deepEqual(rejected.sort(), ['audio.input', 'hack', 'language']);
   assert.deepEqual(mergeSettings(DEFAULTS, null).settings, DEFAULTS);
 });
+test('ses karakteri ayarları doğrulanır, eski ayar dosyası bozulmaz', () => {
+  const old = mergeSettings(DEFAULTS, { audio: { mode: 'open', pttKey: 'KeyB' } }).settings;
+  assert.deepEqual([old.audio.mode, old.audio.effect, old.audio.effectLevel, old.shareAtc], ['open', 'normal', 70, true]);
+  const { settings, rejected } = mergeSettings(old, { audio: { effect: 'radio', effectLevel: 400, pttTones: 'evet' } });
+  assert.equal(settings.audio.effect, 'radio');
+  assert.deepEqual(rejected.sort(), ['audio.effectLevel', 'audio.pttTones']);
+});
+
 test('şifresiz relay yalnızca yerel ağda kabul edilir', () => {
   for (const url of ['wss://relay.example.com', 'ws://192.168.1.4:8787', 'ws://localhost:8787']) assert.ok(isRelayUrl(url), url);
   for (const url of ['ws://relay.example.com', 'https://x.com', 'wss://a:b@x.com', 'abc']) assert.ok(!isRelayUrl(url), url);

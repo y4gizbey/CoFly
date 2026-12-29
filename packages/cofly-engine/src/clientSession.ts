@@ -1,6 +1,6 @@
 import {
   decodeAvatar, decodePose, encodeAvatar, encodePose, parseHostMessage,
-  type AvatarPose, type FlightPlan, type HostMessage, type PeerMessage, type Pose, type Presence, type SecureLink, type SessionState,
+  type AvatarPose, type Clearance, type ClearanceField, type HostMessage, type PeerMessage, type Pose, type Presence, type SecureLink, type SessionState, type SharedPlan,
   type TransferAction,
 } from '@cofly/protocol';
 import { ControlSync } from './controlSync.js';
@@ -11,12 +11,13 @@ import type { SimPort } from './port.js';
 
 export interface ClientCallbacks {
   changed(): void;
-  plan(plan: FlightPlan): void;
+  plan(shared: SharedPlan): void;
+  clearance(clearance: Clearance): void;
   voice(from: number, frame: Uint8Array): void;
   signal(message: Extract<HostMessage, { t: 'signal' }>): void;
   welcomed(link: SecureLink): void;
   lost(reason: string): void;
-  ended(reason: 'ended' | 'full' | 'catalog'): void;
+  ended(reason: 'ended' | 'full' | 'catalog', hostApp?: string): void;
 }
 
 /** Katılan pilotun tarafı. Bağlantı koptuğunda kimlik ve jeton korunur, yeni bağlantıyla devam edilir. */
@@ -34,6 +35,7 @@ export class ClientSession {
     private readonly port: SimPort, private readonly name: string, private readonly appVersion: string,
     private readonly log: EventLog, private readonly cb: ClientCallbacks, private readonly now: () => number,
     private readonly history = new KeyHistory(),
+    private readonly plan: () => SharedPlan | null = () => null,
   ) {
     this.controls = new ControlSync(port, () => this.self ?? '', {
       set: (id, v, n) => this.send({ t: 'set', id, v, n }),
@@ -49,7 +51,7 @@ export class ClientSession {
         return true;
       },
       derived: (values) => this.send({ t: 'derived', epoch: this.state?.epoch ?? 0, values }),
-    }, now, false);
+    }, now, false, (id) => this.state?.crew.find((m) => m.id === id));
     this.flight = new FlightLoop(port, now);
   }
 
@@ -87,7 +89,8 @@ export class ClientSession {
       this.detach();
       this.cb.lost(reason);
     };
-    this.send({ t: 'hello', name: this.name, app: this.appVersion, catalog: this.port.catalogId, token: this.token, presence: this.port.presence });
+    this.send({ t: 'hello', name: this.name, app: this.appVersion, catalog: this.port.catalogId, token: this.token,
+      planId: this.plan()?.id ?? null, presence: this.port.presence });
   }
 
   private detach(): void {
@@ -115,6 +118,7 @@ export class ClientSession {
         if (message.app !== this.appVersion) this.log.add('warning', 'version.differs', { mine: this.appVersion, theirs: message.app });
         this.applyState(message.state);
         this.cb.welcomed(link);
+        this.offerPlan(message.planId);
         break;
       case 'state': this.applyState(message.state); break;
       case 'set': this.controls.remoteSet(message.id, message.v, message.rev, message.by, message.n); break;
@@ -136,18 +140,25 @@ export class ClientSession {
         this.cb.changed();
         break;
       }
-      case 'plan': this.cb.plan(message.plan); break;
+      case 'plan': this.cb.plan(message.shared); break;
+      case 'clearance': this.cb.clearance(message.clearance); break;
       case 'signal': this.cb.signal(message); break;
-      case 'refused': this.finish(message.reason); break;
+      case 'refused': this.finish(message.reason, message.app); break;
       case 'ended': this.finish('ended'); break;
     }
   }
 
-  private finish(reason: 'ended' | 'full' | 'catalog'): void {
+  /** Oturumda henüz plan yoksa katılanın önceden aldığı plan ortak plan olur. */
+  private offerPlan(sessionPlan: string | null): void {
+    const own = this.plan();
+    if (sessionPlan === null && own) this.setPlan(own);
+  }
+
+  private finish(reason: 'ended' | 'full' | 'catalog', hostApp?: string): void {
     const link = this.link;
     this.detach();
     link?.close(reason);
-    this.cb.ended(reason);
+    this.cb.ended(reason, hostApp);
   }
 
   private applyState(state: SessionState): void {
@@ -181,7 +192,8 @@ export class ClientSession {
     this.send({ t: 'resync' });
   }
   resync(): void { this.send({ t: 'resync' }); }
-  setPlan(plan: FlightPlan): void { this.send({ t: 'plan', plan }); }
+  setPlan(shared: SharedPlan): void { this.send({ t: 'plan', shared }); }
+  setClearance(field: ClearanceField, value: string): void { this.send({ t: 'clearance', field, value }); }
   transfer(action: TransferAction, to: string | null): void { this.send({ t: 'transfer', action, to }); }
   localPose(pose: Omit<Pose, 'epoch' | 'seq'>): void {
     const out = this.synced ? this.flight.outgoing(pose) : null;

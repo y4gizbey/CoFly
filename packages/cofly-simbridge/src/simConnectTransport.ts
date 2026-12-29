@@ -1,5 +1,6 @@
 import { isPlausiblePose, type AvatarPose, type Pose } from '@cofly/protocol';
 import * as sc from 'node-simconnect';
+import { calibrationReader } from './throttleCalibration.js';
 import type { RawFrame, SimIdentity, SimTransport, TransportEvents, WatchedVar } from './transport.js';
 
 const RETRY_MS = 5000;
@@ -12,6 +13,7 @@ const DEF_MOTION = 3;
 const DEF_AVATAR_READ = 4;
 const DEF_AVATAR_WRITE = 5;
 const REQ_INPUTS = 6;
+const DEF_POWER = 7;
 const WATCH_BASE = 100;
 const DYNAMIC_BASE = 1000;
 const INPUT_REQUEST_BASE = 100_000;
@@ -31,6 +33,12 @@ const MOTION: [string, string][] = [
   ['ROTATION VELOCITY BODY X', 'radians per second'], ['ROTATION VELOCITY BODY Y', 'radians per second'], ['ROTATION VELOCITY BODY Z', 'radians per second'],
   ['ELEVATOR POSITION', 'position'], ['AILERON POSITION', 'position'], ['RUDDER POSITION', 'position'],
 ];
+/** Motorun aldığı güç komutu. Takip eden uçakta sürekli yazılınca uçağın kendi FADEC komutunun yerine geçer; N1, N2, EGT ve yakıt akışı motor modelinden çıkar. */
+const POWER: [string, string][] = [
+  ['GENERAL ENG THROTTLE LEVER POSITION:1', 'percent over 100'], ['GENERAL ENG THROTTLE LEVER POSITION:2', 'percent over 100'],
+];
+/** Karenin başında yazılan güç, uçağın o karedeki kendi komutuyla ezilir. Kareden bağımsız ve daha sık yazım, komutu uçaktan sonraya da denk getirir. */
+const POWER_INTERVAL_MS = 8;
 const FRAME_EXTRA: [string, string][] = [
   ['PLANE ALT ABOVE GROUND', 'feet'], ['GROUND ALTITUDE', 'feet'], ['SIM ON GROUND', 'bool'], ['CAMERA STATE', 'number'], ['IS AVATAR', 'bool'],
 ];
@@ -65,6 +73,10 @@ export class SimConnectTransport implements SimTransport {
   private inputTimer: ReturnType<typeof setTimeout> | null = null;
   private pttInput: string | null = null;
   private version = '';
+  private power: [number, number] | null = null;
+  private muted: string | null = null;
+  private powerTimer: ReturnType<typeof setInterval> | null = null;
+  readonly throttleCalibration = calibrationReader();
 
   constructor(private readonly appName = 'CoFly') {}
 
@@ -137,8 +149,9 @@ export class SimConnectTransport implements SimTransport {
     const f64 = sc.SimConnectDataType.FLOAT64;
     handle.addToDataDefinition(DEF_IDENTITY, 'TITLE', null, sc.SimConnectDataType.STRING256);
     handle.addToDataDefinition(DEF_IDENTITY, 'ATC MODEL', null, sc.SimConnectDataType.STRING256);
-    for (const [n, u] of [...MOTION, ...FRAME_EXTRA]) handle.addToDataDefinition(DEF_FRAME, n, u, f64);
+    for (const [n, u] of [...MOTION, ...POWER, ...FRAME_EXTRA]) handle.addToDataDefinition(DEF_FRAME, n, u, f64);
     for (const [n, u] of MOTION) handle.addToDataDefinition(DEF_MOTION, n, u, f64);
+    for (const [n, u] of POWER) handle.addToDataDefinition(DEF_POWER, n, u, f64);
     for (const [n, u] of [...AVATAR, ['SIM ON GROUND', 'bool'] as [string, string]]) handle.addToDataDefinition(DEF_AVATAR_READ, n, u, f64);
     for (const [n, u] of AVATAR) handle.addToDataDefinition(DEF_AVATAR_WRITE, n, u, f64);
     handle.subscribeToSystemEvent(EV_PAUSE, 'Pause_EX1');
@@ -151,6 +164,7 @@ export class SimConnectTransport implements SimTransport {
   }
 
   private dropped(): void {
+    this.holdPower(false);
     this.handle = null;
     this.identity = null;
     this.reload = false;
@@ -211,14 +225,14 @@ export class SimConnectTransport implements SimTransport {
   }
 
   private onFrame(d: sc.RawBuffer): void {
-    const v = [...MOTION, ...FRAME_EXTRA].map(() => d.readFloat64());
+    const v = [...MOTION, ...POWER, ...FRAME_EXTRA].map(() => d.readFloat64());
     const frame: RawFrame = {
       motion: {
         time: performance.now(), lat: v[0], lon: v[1], altFt: v[2], pitchDeg: v[3], bankDeg: v[4], headingDeg: v[5],
         velX: v[6], velY: v[7], velZ: v[8], rotX: v[9], rotY: v[10], rotZ: v[11], elevator: v[12], aileron: v[13], rudder: v[14],
-        aglFt: v[15], onGround: v[17] !== 0,
+        throttle1: v[15], throttle2: v[16], aglFt: v[17], onGround: v[19] !== 0,
       },
-      groundFt: v[16], cameraState: v[18], avatar: v[19] !== 0,
+      groundFt: v[18], cameraState: v[20], avatar: v[21] !== 0,
     };
     this.events.frame?.(frame);
     if (frame.avatar) this.handle?.requestDataOnSimObjectType(DEF_AVATAR_READ, DEF_AVATAR_READ, 0, sc.SimObjectType.USER_AVATAR);
@@ -325,13 +339,30 @@ export class SimConnectTransport implements SimTransport {
     this.remember(this.handle.setInputEvent(hash, value), name);
   }
 
-  setFrozen(frozen: boolean): void { for (const name of FREEZE_EVENTS) this.sendEvent(name, frozen ? 1 : 0); }
+  setFrozen(frozen: boolean): void {
+    for (const name of FREEZE_EVENTS) this.sendEvent(name, frozen ? 1 : 0);
+    this.holdPower(frozen);
+  }
+
+  /** Takip sürdükçe motorlara tek komut gider: uçuran uçağınki. Takip bitince uçağın kendi kolu ve A/THR'si yeniden geçerli olur. */
+  private holdPower(on: boolean): void {
+    if (this.powerTimer) clearInterval(this.powerTimer);
+    this.powerTimer = null;
+    this.power = null;
+    if (!on) this.muted = null;
+    if (on) this.powerTimer = setInterval(() => {
+      if (this.muted) this.setVar(this.muted, 'number', 0);
+      if (this.power) this.handle?.setDataOnSimObject(DEF_POWER, USER, floats(this.power));
+    }, POWER_INTERVAL_MS);
+  }
+  muteAutothrust(name: string | null): void { this.muted = name; }
 
   writeMotion(p: Pose): void {
     if (!this.handle || !isPlausiblePose(p)) return;
     this.handle.setDataOnSimObject(DEF_MOTION, USER, floats([
       p.lat, p.lon, p.altFt, p.pitchDeg, p.bankDeg, p.headingDeg, p.velX, p.velY, p.velZ, p.rotX, p.rotY, p.rotZ, p.elevator, p.aileron, p.rudder,
     ]));
+    if (this.powerTimer) this.power = [p.throttle1, p.throttle2];
   }
 
   setPilotCamera(option: number): void {

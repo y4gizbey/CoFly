@@ -2,9 +2,9 @@
 
 ## Airbus A320neo V2 (iniBuilds, MSFS 2024)
 
-Uçak, SimConnect'in bildirdiği `ATCCOM.AC_MODEL_A20N.0.text` modeli ve başlığından tanınır. Denemeler simülatör sürümü 12.2.282174 üzerinde yapıldı. Kontrollerin çoğu park hâlindeyken; A/THR, LOC, iniş takımı, kabin basınç modu, yangın kolları ve gaz kolları havada denendi. Hız freni, spoiler kurma, autobrake, flap ve 1.1 ile eklenen kontroller motorlar çalışır ve hidrolik basınç varken denendi.
+Uçak, SimConnect'in bildirdiği `ATCCOM.AC_MODEL_A20N.0.text` modeli ve başlığından tanınır. Denemeler simülatör sürümü 12.2.282174 üzerinde yapıldı. Kontrollerin çoğu park hâlindeyken; A/THR, LOC, iniş takımı, kabin basınç modu, yangın kolları ve gaz kolları havada denendi. Hız freni, spoiler kurma, autobrake, flap ve 1.1 ile eklenen kontroller motorlar çalışır ve hidrolik basınç varken denendi. 1.2 ile eklenen yer ekipmanı, kapı, yük, yakıt yükleme ve tablet ayarları motorlar kapalıyken yerde denendi.
 
-- **Okuma ve yazma:** Gerçek uçağa yazıldı; değer yerine oturdu veya uçak komutu işledi. Düğmelerin uçuştaki sonucu bununla kanıtlanmış olmaz. 385 kontrolün hepsi canlı oturumda iki yönde denendi.
+- **Okuma ve yazma:** Gerçek uçağa yazıldı; değer yerine oturdu veya uçak komutu işledi. Düğmelerin uçuştaki sonucu bununla kanıtlanmış olmaz. 431 kontrolün hepsi canlı oturumda iki yönde denendi.
 - **Yalnızca okuma:** Değer okunuyor, yazma denenmedi.
 - **Denenmedi:** Uçağın değişken listesinde var; güvenlik veya uçuş koşulu nedeniyle denenmedi ya da tepkisi görülemedi.
 - **Yazma başarısız:** Bilinen bütün yollar denendi, uçak uygulamadı. Bu kontroller iki tarafta elle ayarlanmalı.
@@ -12,7 +12,44 @@ Uçak, SimConnect'in bildirdiği `ATCCOM.AC_MODEL_A20N.0.text` modeli ve başlı
 Tablo `node tools/aircraft-table.mjs` ile profilden üretilir.
 
 <!-- tablo -->
-Toplam 386 kontrol: 385 okuma ve yazma denendi, 1 yalnızca okuma denendi, 0 denenmedi, 0 yazma başarısız.
+Toplam 431 kontrol: 431 okuma ve yazma denendi, 0 yalnızca okuma denendi, 0 denenmedi, 0 yazma başarısız.
+
+### ground
+
+| Kontrol | Okuma | Yazma | Eşitleme | Gerçek uçakta |
+| --- | --- | --- | --- | --- |
+| Tekerlek takozları | `COVER ON:0` | `COVER ON:0` | Konum | Okuma ve yazma |
+| Motor kapakları | `COVER ON:1` | `COVER ON:1` | Konum | Okuma ve yazma |
+| Pitot kılıfları | `COVER ON:2` | `COVER ON:2` | Konum | Okuma ve yazma |
+| Yer güç ünitesi (GPU) | `L:ini_gpu_avail` | `L:ini_gpu_avail` | Konum | Okuma ve yazma |
+| Kapı 1L | `INTERACTIVE POINT GOAL:0` | `INTERACTIVE POINT GOAL:0` | Konum | Okuma ve yazma |
+| Ana kapı 2 | `INTERACTIVE POINT GOAL:1` | `INTERACTIVE POINT GOAL:1` | Konum | Okuma ve yazma |
+| Ana kapı 3 | `INTERACTIVE POINT GOAL:2` | `INTERACTIVE POINT GOAL:2` | Konum | Okuma ve yazma |
+| Ana kapı 4 | `INTERACTIVE POINT GOAL:3` | `INTERACTIVE POINT GOAL:3` | Konum | Okuma ve yazma |
+| Kanat üstü çıkış 1 | `INTERACTIVE POINT GOAL:4` | `INTERACTIVE POINT GOAL:4` | Konum | Okuma ve yazma |
+| Kanat üstü çıkış 2 | `INTERACTIVE POINT GOAL:5` | `INTERACTIVE POINT GOAL:5` | Konum | Okuma ve yazma |
+| Kargo kapısı 1 | `INTERACTIVE POINT GOAL:6` | `INTERACTIVE POINT GOAL:6` | Konum | Okuma ve yazma |
+| Kargo kapısı 2 | `INTERACTIVE POINT GOAL:7` | `INTERACTIVE POINT GOAL:7` | Konum | Okuma ve yazma |
+
+### tablet
+
+| Kontrol | Okuma | Yazma | Eşitleme | Gerçek uçakta |
+| --- | --- | --- | --- | --- |
+| Business yolcu yükü | `L:ini_pax_bussiness` | `L:ini_pax_bussiness` | Konum | Okuma ve yazma |
+| Ekonomi yolcu yükü 1 | `L:ini_pax_economy_1` | `L:ini_pax_economy_1` | Konum | Okuma ve yazma |
+| Ekonomi yolcu yükü 2 | `L:ini_pax_economy_2` | `L:ini_pax_economy_2` | Konum | Okuma ve yazma |
+| IRS hizalama süresi | `L:ini_irs_alignment_time` | `L:ini_irs_alignment_time` | Konum | Okuma ve yazma |
+| Hızlanma irtifası | `L:ini_accel_height_options` | `L:ini_accel_height_options` | Konum | Okuma ve yazma |
+| Bağlı göstergeler | `L:ini_linked_instruments` | `L:ini_linked_instruments` | Konum | Okuma ve yazma |
+| Dümenle burun tekeri | `L:ini_nsw_setting` | `L:ini_nsw_setting` | Konum | Okuma ve yazma |
+| Otomatik tiller ayırma | `L:inib_auto_tiller_disconnect` | `L:inib_auto_tiller_disconnect` | Konum | Okuma ve yazma |
+| Ağırlık birimi | `L:ini_is_metric` | `L:ini_is_metric` | Konum | Okuma ve yazma |
+| Kabin ışığı | `L:ini_potentiometer_92` | `L:ini_potentiometer_92` | Konum | Okuma ve yazma |
+| Tablet V1 | `L:fmgs_v1_perf` | `L:fmgs_v1_perf` | Konum | Okuma ve yazma |
+| Tablet VR | `L:fmgs_vr_perf` | `L:fmgs_vr_perf` | Konum | Okuma ve yazma |
+| Tablet V2 | `L:fmgs_v2_perf` | `L:fmgs_v2_perf` | Konum | Okuma ve yazma |
+| Tablet FLEX sıcaklığı | `L:fmgs_flex_perf` | `L:fmgs_flex_perf` | Konum | Okuma ve yazma |
+| Kalkış verisini FMGS'e gönderme | `L:fmgs_send_to_perf` | `L:fmgs_send_to_perf` | Konum | Okuma ve yazma |
 
 ### electrical
 
@@ -60,10 +97,15 @@ Toplam 386 kontrol: 385 okuma ve yazma denendi, 1 yalnızca okuma denendi, 0 den
 | Orta tank pompa 2 | `L:ini_center_tank_right` | `L:ini_center_tank_right` | Konum | Okuma ve yazma |
 | Crossfeed | `L:ini_xfeed_transfer_on` | `L:ini_xfeed_transfer_on` | Konum | Okuma ve yazma |
 | Orta tank modu | `L:ini_center_tank_fuel_xfr` | `L:ini_center_tank_fuel_xfr` | Konum | Okuma ve yazma |
+| Yakıt yükleme center | `FUEL TANK CENTER QUANTITY` | `FUEL TANK CENTER QUANTITY` | Konum | Okuma ve yazma |
 | Yakıt miktarı center | `FUEL TANK CENTER QUANTITY` | `FUEL TANK CENTER QUANTITY` | Uçuran pilottan izlenir | Okuma ve yazma |
+| Yakıt yükleme left main | `FUEL TANK LEFT MAIN QUANTITY` | `FUEL TANK LEFT MAIN QUANTITY` | Konum | Okuma ve yazma |
 | Yakıt miktarı left main | `FUEL TANK LEFT MAIN QUANTITY` | `FUEL TANK LEFT MAIN QUANTITY` | Uçuran pilottan izlenir | Okuma ve yazma |
+| Yakıt yükleme right main | `FUEL TANK RIGHT MAIN QUANTITY` | `FUEL TANK RIGHT MAIN QUANTITY` | Konum | Okuma ve yazma |
 | Yakıt miktarı right main | `FUEL TANK RIGHT MAIN QUANTITY` | `FUEL TANK RIGHT MAIN QUANTITY` | Uçuran pilottan izlenir | Okuma ve yazma |
+| Yakıt yükleme left aux | `FUEL TANK LEFT AUX QUANTITY` | `FUEL TANK LEFT AUX QUANTITY` | Konum | Okuma ve yazma |
 | Yakıt miktarı left aux | `FUEL TANK LEFT AUX QUANTITY` | `FUEL TANK LEFT AUX QUANTITY` | Uçuran pilottan izlenir | Okuma ve yazma |
+| Yakıt yükleme right aux | `FUEL TANK RIGHT AUX QUANTITY` | `FUEL TANK RIGHT AUX QUANTITY` | Konum | Okuma ve yazma |
 | Yakıt miktarı right aux | `FUEL TANK RIGHT AUX QUANTITY` | `FUEL TANK RIGHT AUX QUANTITY` | Uçuran pilottan izlenir | Okuma ve yazma |
 
 ### hydraulics
@@ -148,7 +190,7 @@ Toplam 386 kontrol: 385 okuma ve yazma denendi, 1 yalnızca okuma denendi, 0 den
 | Yer spoiler kurulu | `L:ini_spoilers_armed` | `Olay SPOILERS_ARM_SET` | Konum | Okuma ve yazma |
 | Türbülans sönümleyici | `L:ini_turb_damper_state` | `L:ini_turb_damper_state` | Konum | Okuma ve yazma |
 | Tiller ayırma | `L:ini_tiller_disc` | `L:ini_tiller_disc` | Konum | Okuma ve yazma |
-| Yunuslama trimi | `ELEVATOR TRIM POSITION` | `ELEVATOR TRIM POSITION` | Uçuran pilottan izlenir | Yalnızca okuma |
+| Yunuslama trimi | `ELEVATOR TRIM POSITION` | `InputEvent AIRLINER_ELEVATORTRIM` | Konum | Okuma ve yazma |
 | Dümen trimi | `RUDDER TRIM PCT` | `RUDDER TRIM PCT` | Uçuran pilottan izlenir | Okuma ve yazma |
 
 ### engine
@@ -157,6 +199,7 @@ Toplam 386 kontrol: 385 okuma ve yazma denendi, 1 yalnızca okuma denendi, 0 den
 | --- | --- | --- | --- | --- |
 | Gaz kolu 1 | `THROTTLE1_* olayları` | `Olay THROTTLE1_AXIS_SET_EX1` | Sürekli | Okuma ve yazma |
 | Gaz kolu 2 | `THROTTLE2_* olayları` | `Olay THROTTLE2_AXIS_SET_EX1` | Sürekli | Okuma ve yazma |
+| Ters itki | `L:ini_engine1_mode` | `THROTTLE_REVERSE_THRUST_TOGGLE` | Uçuran pilottan izlenir | Okuma ve yazma |
 | Motor mod seçici | `L:ini_ignition_knob` | `InputEvent AIRLINER_ENG_MODE` | Konum | Okuma ve yazma |
 | Motor master 1 | `L:ini_mixture_ratio1_handle` | `L:ini_mixture_ratio1_handle` | Konum | Okuma ve yazma |
 | Motor master 2 | `L:ini_mixture_ratio2_handle` | `L:ini_mixture_ratio2_handle` | Konum | Okuma ve yazma |
@@ -267,7 +310,7 @@ Toplam 386 kontrol: 385 okuma ve yazma denendi, 1 yalnızca okuma denendi, 0 den
 | A/THR düğmesi | `L:AP8_BUTTON` | `L:AP8_BUTTON` | Basış | Okuma ve yazma |
 | AP 1 devrede | `L:ini_ap1_on` | `L:INI_AP1_BUTTON` | Uçuran pilottan izlenir | Okuma ve yazma |
 | AP 2 devrede | `L:ini_ap2_on` | `L:INI_AP2_BUTTON` | Uçuran pilottan izlenir | Okuma ve yazma |
-| A/THR kurulu | `L:ini_autothrottle_armed` | `L:AP8_BUTTON` | Uçuran pilottan izlenir | Okuma ve yazma |
+| A/THR kurulu veya etkin | `L:ini_autothrottle_armed` | `L:AP8_BUTTON` | Uçuran pilottan izlenir | Okuma ve yazma |
 | LOC kurulu | `L:ini_localizer_button` | `L:AP6_BUTTON` | Uçuran pilottan izlenir | Okuma ve yazma |
 | APPR kurulu | `L:ini_approach_button` | `L:AP7_BUTTON` | Uçuran pilottan izlenir | Okuma ve yazma |
 
@@ -332,6 +375,21 @@ Toplam 386 kontrol: 385 okuma ve yazma denendi, 1 yalnızca okuma denendi, 0 den
 | Yardımcı pilot RMP LS | `L:INI_COMM_LS_FO_COMMAND` | `L:INI_COMM_LS_FO_COMMAND` | Basış | Okuma ve yazma |
 | Yardımcı pilot RMP ADF | `L:INI_COMM_ADF_FO_COMMAND` | `L:INI_COMM_ADF_FO_COMMAND` | Basış | Okuma ve yazma |
 
+### atc
+
+| Kontrol | Okuma | Yazma | Eşitleme | Gerçek uçakta |
+| --- | --- | --- | --- | --- |
+| ATC penceresi yanıtı 0 | `ATC_MENU_0` | `Olay ATC_MENU_0` | Basış | Okuma ve yazma |
+| ATC penceresi yanıtı 1 | `ATC_MENU_1` | `Olay ATC_MENU_1` | Basış | Okuma ve yazma |
+| ATC penceresi yanıtı 2 | `ATC_MENU_2` | `Olay ATC_MENU_2` | Basış | Okuma ve yazma |
+| ATC penceresi yanıtı 3 | `ATC_MENU_3` | `Olay ATC_MENU_3` | Basış | Okuma ve yazma |
+| ATC penceresi yanıtı 4 | `ATC_MENU_4` | `Olay ATC_MENU_4` | Basış | Okuma ve yazma |
+| ATC penceresi yanıtı 5 | `ATC_MENU_5` | `Olay ATC_MENU_5` | Basış | Okuma ve yazma |
+| ATC penceresi yanıtı 6 | `ATC_MENU_6` | `Olay ATC_MENU_6` | Basış | Okuma ve yazma |
+| ATC penceresi yanıtı 7 | `ATC_MENU_7` | `Olay ATC_MENU_7` | Basış | Okuma ve yazma |
+| ATC penceresi yanıtı 8 | `ATC_MENU_8` | `Olay ATC_MENU_8` | Basış | Okuma ve yazma |
+| ATC penceresi yanıtı 9 | `ATC_MENU_9` | `Olay ATC_MENU_9` | Basış | Okuma ve yazma |
+
 ### fire
 
 | Kontrol | Okuma | Yazma | Eşitleme | Gerçek uçakta |
@@ -342,11 +400,11 @@ Toplam 386 kontrol: 385 okuma ve yazma denendi, 1 yalnızca okuma denendi, 0 den
 
 ### mcdu1
 
-70 tuş, `L:INI_MCDU1_<TUŞ>` üzerinden okunur ve yazılır; geçmişi saklanır. Gerçek uçakta denenen: 70.
+71 tuş, `L:INI_MCDU1_<TUŞ>` üzerinden okunur ve yazılır; geçmişi saklanır. Gerçek uçakta denenen: 71.
 
 ### mcdu2
 
-70 tuş, `L:INI_MCDU2_<TUŞ>` üzerinden okunur ve yazılır; geçmişi saklanır. Gerçek uçakta denenen: 70.
+71 tuş, `L:INI_MCDU2_<TUŞ>` üzerinden okunur ve yazılır; geçmişi saklanır. Gerçek uçakta denenen: 71.
 
 ### Eşitlenmeyenler
 
@@ -356,6 +414,8 @@ Toplam 386 kontrol: 385 okuma ve yazma denendi, 1 yalnızca okuma denendi, 0 den
 | Ekran ve panel parlaklığı | Kişisel ayar; bilinçli olarak paylaşılmaz. |
 | IDG ayırma, acil jeneratör testi, RAT | Geri alınamaz; otomatik uygulanmaz. |
 | Söndürücü tüpleri ve tahliye komutu | Geri alınamaz; otomatik uygulanmaz. |
-| EFB sayfaları ve yer hizmetleri | EFB dışarıya açık bir arayüz sunmuyor. |
+| Tablet sayfaları, güç düğmesi, metin alanları ve parlaklığı | Tablet bunları dışarıya açmıyor; uçağa yazdığı değerler paylaşılır. |
+| Tepsiler, kolçaklar ve koltuk hareketi | Uçak bunları yalnızca görsel olarak oynatıyor; değişken veya çalışan bir event sunmuyor. |
+| Yerleşik ATC mesajları ve fareyle verilen yanıtlar | Simülatör mesaj metinlerini ve fare seçimlerini dışarıya açmıyor. |
 | DCDU tuşları | Uçak ne kokpit eventine ne de bilinen bir değişkene tepki veriyor. |
 <!-- /tablo -->

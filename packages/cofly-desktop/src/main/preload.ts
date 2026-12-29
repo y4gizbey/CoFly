@@ -8,7 +8,8 @@ const listen = <A extends unknown[]>(channel: string) => (listener: (...args: A)
   return () => { ipcRenderer.off(channel, handler); };
 };
 const METHODS = ['getState', 'createSession', 'joinSession', 'leaveSession', 'transfer', 'resync', 'setSeat', 'importSimBrief', 'typeIntoMcdu', 'cancelMcdu',
-  'updateSettings', 'pickSimFolder', 'getEvents', 'getCatalog', 'getPerformance', 'exportDiagnostics', 'copyText', 'clearError'] as const;
+  'updateSettings', 'pickSimFolder', 'getEvents', 'getCatalog', 'getPerformance', 'exportDiagnostics', 'copyText', 'clearError', 'setClearance', 'checkUpdate', 'downloadUpdate',
+  'cancelUpdate', 'installUpdate'] as const;
 
 contextBridge.exposeInMainWorld('cofly', {
   ...Object.fromEntries(METHODS.map((m) => [m, call(m)])),

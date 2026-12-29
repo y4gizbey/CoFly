@@ -1,3 +1,4 @@
+import { CLEARANCE_FIELDS } from './messages.js';
 import type { FlightPlan, HostMessage, PeerMessage, Presence, SessionState, Snapshot } from './messages.js';
 
 type Check = (v: unknown) => boolean;
@@ -20,6 +21,7 @@ const presenceShape: Shape = {
   sim: oneOf('offline', 'menu', 'loading', 'ready', 'unsupported'),
   aircraft: nullable(shape({ profileId: nullable(str(64)), title: str(256), version: str(64) })),
   paused: bool, seat: oneOf('left', 'right', 'jump'), outside: bool,
+  atc: nullable(shape({ ifr: bool, taxi: bool, takeoff: bool, landing: bool, runwayHeading: nullable(num) })),
 };
 const text = nullable(str(64));
 const qty = nullable(num);
@@ -31,6 +33,9 @@ export const isFlightPlan = shape({
   blockFuel: qty, takeoffFuel: qty, landingFuel: qty, zeroFuelWeight: qty, takeoffWeight: qty, payload: qty, passengers: qty,
   generatedAt: text, airac: text, ofpText: nullable(str(400000)),
 }) as (v: unknown) => v is FlightPlan;
+const note = str(200);
+const clearance = shape({ by: str(32), fields: shape(Object.fromEntries(CLEARANCE_FIELDS.map((f) => [f, note]))) });
+const sharedPlan = shape({ id: str(64), by: str(32), plan: isFlightPlan as Check });
 
 const stateShape = shape({
   epoch: uint, flying: str(32),
@@ -44,7 +49,7 @@ const snapshotShape = shape({
 const derived: Shape = { epoch: uint, values: list(tuple(controlId, num), 1000) };
 
 const PEER: Record<PeerMessage['t'], Shape> = {
-  hello: { name: str(32), app: str(32), catalog: str(64), token: nullable(str(64)), presence: shape(presenceShape) as (v: unknown) => v is Presence },
+  hello: { name: str(32), app: str(32), catalog: str(64), token: nullable(str(64)), planId: nullable(str(64)), presence: shape(presenceShape) as (v: unknown) => v is Presence },
   presence: { presence: shape(presenceShape) },
   set: { id: controlId, v: num, n: uint },
   press: { id: controlId },
@@ -52,20 +57,22 @@ const PEER: Record<PeerMessage['t'], Shape> = {
   derived,
   transfer: { action: oneOf('request', 'offer', 'accept', 'decline', 'cancel'), to: nullable(str(32)) },
   resync: {},
-  plan: { plan: isFlightPlan },
+  plan: { shared: sharedPlan },
+  clearance: { field: oneOf(...CLEARANCE_FIELDS), value: note },
   signal,
   bye: {},
 };
 const HOST: Record<HostMessage['t'], Shape> = {
-  welcome: { you: str(32), token: str(64), app: str(32), state: stateShape },
-  refused: { reason: oneOf('full', 'catalog') },
+  welcome: { you: str(32), token: str(64), app: str(32), planId: nullable(str(64)), state: stateShape },
+  refused: { reason: oneOf('full', 'catalog'), app: str(32) },
   state: { state: stateShape },
   set: { id: controlId, v: num, rev: uint, by: str(32), n: uint },
   press: { id: controlId, by: str(32) },
   axis: { id: controlId, v: num, by: str(32), n: uint },
   derived,
   snapshot: { snapshot: snapshotShape },
-  plan: { plan: isFlightPlan },
+  plan: { shared: sharedPlan },
+  clearance: { clearance },
   signal,
   ended: {},
 };

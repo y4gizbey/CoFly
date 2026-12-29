@@ -1,6 +1,7 @@
 import type { AvatarPose, Pose } from '@cofly/protocol';
 import { a320neoV2 } from './a320neoV2.js';
 import { leverToAxis } from './thrustLever.js';
+import { DEFAULT_CALIBRATION, LEVER, toShared, type ThrottleCalibration } from './throttleCalibration.js';
 import type { RawMotion, SimTransport, TransportEvents, WatchedVar } from './transport.js';
 
 const FRAME_MS = 16;
@@ -15,6 +16,9 @@ export class MockTransport implements SimTransport {
   readonly vars = new Map<string, number>();
   readonly inputs = new Map<string, number>();
   readonly keys: string[] = [];
+  readonly atcKeys: string[] = [];
+  /** Uçak aynı karede gelen MCDU tuşlarını basılış sırasıyla değil kendi sırasıyla işler; testler bunun hiç yaşanmadığını denetler. */
+  overlappingKeys = 0;
   readonly avatars = new Map<number, AvatarPose>();
   frozen = false;
   cameraOption = 2;
@@ -22,13 +26,15 @@ export class MockTransport implements SimTransport {
   walking: AvatarPose | null = null;
   groundFt = 397;
   title = 'A320neo V2';
+  /** Uçağın bu bilgisayardaki gaz aralıkları. */
+  calibration: ThrottleCalibration = DEFAULT_CALIBRATION;
   /** false: CoFly açıldığında uçak zaten yüklüydü. */
   loadedFresh = true;
   /** Yazılan değeri yok sayan değişkenler; uçağın reddettiği durumları denemek için. */
   readonly stuck = new Set<string>();
   motion: RawMotion = {
     time: 0, lat: 38.2977, lon: 27.1486, altFt: 405, aglFt: 8, pitchDeg: -0.3, bankDeg: 0, headingDeg: 160,
-    velX: 0, velY: 0, velZ: 0, rotX: 0, rotY: 0, rotZ: 0, elevator: 0, aileron: 0, rudder: 0, onGround: true,
+    velX: 0, velY: 0, velZ: 0, rotX: 0, rotY: 0, rotZ: 0, elevator: 0, aileron: 0, rudder: 0, throttle1: 0, throttle2: 0, onGround: true,
   };
   written: { at: number; pose: Pose }[] = [];
   private watched: WatchedVar[] = [];
@@ -70,6 +76,7 @@ export class MockTransport implements SimTransport {
       this.motion.altFt += this.motion.velY * (FRAME_MS / 1000);
     }
     this.motion.time = now;
+    if (this.vars.get('SIM ON GROUND') !== Number(this.motion.onGround)) this.put('SIM ON GROUND', Number(this.motion.onGround));
     this.motion.aglFt = this.motion.altFt - this.groundFt;
     this.events.frame?.({ motion: { ...this.motion }, groundFt: this.groundFt, cameraState: this.cameraState, avatar: this.walking !== null });
     if (this.walking) this.events.avatar?.(this.walking);
@@ -81,6 +88,7 @@ export class MockTransport implements SimTransport {
 
   /** Komut değişkeninin uçakta doğurduğu sonuç; ardından değişken sıfırlanır. */
   private react(name: string): void {
+    if (/^L:INI_MCDU/.test(name) && [...this.vars].some(([other, v]) => other !== name && v !== 0 && other.startsWith(name.slice(0, 12)))) this.overlappingKeys++;
     this.put(name, 0);
     const mcdu = /^L:INI_MCDU([12])_(\w+)$/.exec(name);
     if (mcdu) this.keys.push(`${mcdu[1]}:${mcdu[2]}`);
@@ -113,12 +121,26 @@ export class MockTransport implements SimTransport {
     const engine = /^ENGINE_THROTTLE_([12])$/.exec(name)?.[1];
     if (engine) {
       // Gerçek uçakta olduğu gibi kolun yeri yalnızca olaydan anlaşılır.
-      this.inputs.set(name, value);
+      this.moveLever(Number(engine), value);
       this.events.simEvent?.(`THROTTLE${engine}_AXIS_SET_EX1`, leverToAxis(value));
       return;
     }
     this.inputs.set(name, value);
     this.events.input?.(name, value);
+  }
+
+  /** Kolun yeri bu bilgisayarın eksen yüzdesidir; hangi kademe olduğuna uçak kendi aralıklarına göre karar verir. */
+  private moveLever(engine: number, axis: number): void {
+    this.inputs.set(`ENGINE_THROTTLE_${engine}`, axis);
+    const at = toShared(axis, engine, this.calibration);
+    const within = (stop: number): boolean => Math.abs(at - stop) <= 2.5;
+    this.put(`L:ini_engine${engine}_mode`, this.reverse ? 5 : within(LEVER.toga) ? 1 : within(LEVER.flex) ? 2 : at <= LEVER.idle + 2.5 ? 4 : 3);
+    this.put('L:ini_lever_in_cl', within(LEVER.climb) ? 1 : 0);
+  }
+  reverse = false;
+  toggleReverse(): void {
+    this.reverse = !this.reverse;
+    for (const n of [1, 2]) this.put(`L:ini_engine${n}_mode`, this.reverse ? 5 : 4);
   }
 
   observe(): void {}
@@ -133,7 +155,9 @@ export class MockTransport implements SimTransport {
     else if (name === 'XPNDR_SET') this.put('TRANSPONDER CODE:1', Number(value.toString(16)));
     else if (name === 'TOGGLE_EXTERNAL_POWER') this.put('EXTERNAL POWER ON:1', this.vars.get('EXTERNAL POWER ON:1') ? 0 : 1);
     else if (name === 'GEAR_UP' || name === 'GEAR_DOWN') this.put('L:ini_gear_handle_status', name === 'GEAR_DOWN' ? 1 : 0);
-    else if (/^THROTTLE[12]_AXIS_SET_EX1$/.test(name)) this.inputs.set(`ENGINE_THROTTLE_${name[8]}`, (value + 16384) / 327.68);
+    else if (/^THROTTLE[12]_AXIS_SET_EX1$/.test(name)) this.moveLever(Number(name[8]), (value + 16384) / 327.68);
+    else if (name === 'THROTTLE_REVERSE_THRUST_TOGGLE') this.toggleReverse();
+    else if (name.startsWith('ATC_MENU_')) this.atcKeys.push(name);
     else if (name === 'PARKING_BRAKE_SET') this.put('BRAKE PARKING POSITION', value);
     else if (name === 'SPOILERS_ARM_SET') this.put('L:ini_spoilers_armed', value);
     else if (name === 'SPOILERS_SET') {
@@ -149,7 +173,19 @@ export class MockTransport implements SimTransport {
     const mirror = MIRROR[name];
     if (mirror) this.put(mirror.variable, (value - mirror.offset) / mirror.scale);
   }
-  setFrozen(frozen: boolean): void { this.frozen = frozen; }
+  setFrozen(frozen: boolean): void {
+    this.frozen = frozen;
+    if (!frozen) this.muteAutothrust(null);
+  }
+  private muted: { name: string; value: number } | null = null;
+  /** Gerçek uçak gibi: susturulan değişken 0 okunur, bırakılınca uçağın iç durumundaki değer geri gelir. */
+  muteAutothrust(name: string | null): void {
+    if (this.muted?.name === name || (!name && !this.muted)) return;
+    if (this.muted) this.put(this.muted.name, this.muted.value);
+    this.muted = name ? { name, value: this.vars.get(name) ?? 0 } : null;
+    if (name) this.put(name, 0);
+  }
+  get autothrustMuted(): boolean { return this.muted !== null; }
   writeMotion(pose: Pose): void {
     const { epoch: _epoch, seq: _seq, ...motion } = pose;
     this.motion = { ...this.motion, ...motion };
@@ -162,6 +198,7 @@ export class MockTransport implements SimTransport {
     else this.avatars.delete(key);
   }
   bindPushToTalk(): void {}
+  throttleCalibration(): ThrottleCalibration { return this.calibration; }
 }
 
 /** Seçici yazıldığında uçağın güncellediği değişken; profilden türetilir ki ikisi ayrışmasın. */

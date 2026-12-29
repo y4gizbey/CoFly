@@ -31,6 +31,7 @@ AGENTS.md
 ARCHITECTURE.md
 SYNC_PROTOCOL.md
 TEST_REPORT.md
+IKI_PILOT_TESTI.md
 tools/adapter-check.mjs
 tools/sim-*.mjs
 tools/verify-untested.mjs

@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { AtcPanel } from '../AtcPanel.js';
 import { useApp } from '../context.js';
 import { Button, Datum, Section, TextField } from '../ui.js';
 
 export function FlightPlanPage(): JSX.Element {
   const { state, t, run, save } = useApp();
-  const { plan } = state.engine;
+  const { plan, planBy, session } = state.engine;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<'waypoints' | 'ofp'>('waypoints');
@@ -21,6 +22,7 @@ export function FlightPlanPage(): JSX.Element {
         <TextField label={t('plan.id')} hint={t('plan.idPrivate')} value={state.settings.simbriefId} error={error} maxLength={64} onCommit={(simbriefId) => void save({ simbriefId }).then(setError)} />
         <Button tone={plan ? 'plain' : 'primary'} busy={busy} disabled={!state.settings.simbriefId} onClick={() => void importPlan()}>{t(busy ? 'plan.importing' : plan ? 'plan.reimport' : 'plan.import')}</Button>
       </div>
+      {plan && planBy && session && <p className="muted" role="status">{t('plan.by', { name: planBy })}</p>}
       {!plan ? (
         <div className="empty"><h2>{t('plan.empty')}</h2><p>{t('plan.emptyHint')}</p></div>
       ) : (
@@ -65,6 +67,7 @@ export function FlightPlanPage(): JSX.Element {
           ) : plan.ofpText ? <pre className="ofp" tabIndex={0}>{plan.ofpText}</pre> : <p className="muted">{t('plan.noOfp')}</p>}
         </>
       )}
+      <AtcPanel />
     </div>
   );
 }

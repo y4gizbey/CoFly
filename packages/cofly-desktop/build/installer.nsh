@@ -1,8 +1,10 @@
 ; CoFly kurulum eklentisi: klasör güvenliği, sistem denetimi, masaüstü kısayolu ve geri alma.
 !define SETUP_KEY "Software\CoFly\Setup"
-; Şablon, özel denetim makrosu varken bunları kendisi eklemez.
-!include "getProcessInfo.nsh"
-Var pid
+!ifdef BUILD_UNINSTALLER
+  ; Şablon, özel denetim makrosu varken bunları kendisi eklemez.
+  !include "getProcessInfo.nsh"
+  Var pid
+!endif
 
 !macro customHeader
 !ifndef BUILD_UNINSTALLER
@@ -13,6 +15,7 @@ Var pid
   Var OldDir
   Var PendingDir
   Var Note
+  Var Prepared
 
   LangString pageTitle ${LANG_ENGLISH} "Ready to install"
   LangString pageTitle ${LANG_TURKISH} "Kuruluma hazır"
@@ -39,6 +42,8 @@ Var pid
   LangString badDir ${LANG_ENGLISH} "This folder contains other files. Go back and choose an empty folder, so that uninstalling CoFly can never delete them:"
   LangString badDir ${LANG_TURKISH} "Bu klasörde başka dosyalar var. CoFly kaldırılırken silinmemeleri için geri dönüp boş bir klasör seç:"
 
+  LangString stillOpen ${LANG_ENGLISH} "CoFly could not be closed, so nothing was changed. Close it and try again."
+  LangString stillOpen ${LANG_TURKISH} "CoFly kapatılamadı, bu yüzden hiçbir şey değiştirilmedi. Uygulamayı kapatıp yeniden dene."
   LangString noBackup ${LANG_ENGLISH} "The installed version could not be backed up, so nothing was changed. Free some disk space or remove this folder, then try again:"
   LangString noBackup ${LANG_TURKISH} "Kurulu sürüm yedeklenemedi, bu yüzden hiçbir şey değiştirilmedi. Diskte yer aç veya bu klasörü kaldır, sonra yeniden dene:"
 
@@ -108,6 +113,10 @@ Var pid
 
   Function SummaryLeave
     ${NSD_GetState} $DesktopBox $WantDesktop
+    ; Şablon, yönetici izniyle açılan kopyada çalışan uygulamayı denetlemez.
+    ${If} ${UAC_IsInnerInstance}
+      Call PrepareTarget
+    ${EndIf}
   FunctionEnd
 
   ; Yarım kalan kurulumda yedeği geri taşır. Birden çok kez çağrılması zararsızdır.
@@ -156,6 +165,7 @@ Var pid
       backupFailed:
       MessageBox MB_OK|MB_ICONEXCLAMATION "$(noBackup)$\r$\n$\r$\n$OldDir.backup" /SD IDOK
       SetErrorLevel 4
+      Call ReopenPrevious
       Quit
     ${EndIf}
     StrCpy $1 "HKCU"
@@ -170,8 +180,68 @@ Var pid
     WriteRegStr HKCU "${SETUP_KEY}" "PendingDir" "$OldDir"
   FunctionEnd
 
+  ; Kurulum klasöründen çalışan süreçler. $R8 1 ise önce pencereye kapanma isteği gider, dört saniye içinde kapanmayan durdurulur.
+  ; Kurulum programı 32 bittir; Get-Process ondan 64 bit süreçlerin yolunu göremez, bu yüzden yol CIM ile okunur.
+  ; Sonuç $R9: 0 çalışan yok, 1 çalışıyor.
+  Function FindRunning
+    System::Call 'kernel32::SetEnvironmentVariable(t "COFLY_DIR", t "$INSTDIR\")'
+    System::Call 'kernel32::SetEnvironmentVariable(t "COFLY_CLOSE", t "$R8")'
+    nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "for($$n=0;;$$n++){$$p=@(Get-CimInstance Win32_Process | Where-Object {$$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$env:COFLY_DIR,'OrdinalIgnoreCase')}); if(!$$p.Count){exit 0}; if($$env:COFLY_CLOSE -ne '1' -or $$n -ge 32){exit 1}; if($$n -eq 0){Get-Process -Id $$p.ProcessId -ErrorAction SilentlyContinue | ForEach-Object {[void]$$_.CloseMainWindow()}}; if($$n -ge 16){Stop-Process -Id $$p.ProcessId -Force -ErrorAction SilentlyContinue}; Start-Sleep -Milliseconds 250}"`
+    Pop $R9
+    ${If} $R9 != 0
+    ${AndIf} $R9 != 1
+      ; PowerShell engellenmişse tek yol görev sonlandırmadır.
+      StrCpy $R9 0
+      ${If} $R8 == 1
+        nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM "${APP_EXECUTABLE_FILENAME}"'
+        Pop $0
+      ${EndIf}
+    ${EndIf}
+  FunctionEnd
+
+  ; Başarısız kalan sessiz güncellemede kullanıcı CoFly'sız kalmasın diye eski sürüm yeniden açılır.
+  Function ReopenPrevious
+    ${If} ${isUpdated}
+    ${AndIf} ${Silent}
+    ${AndIf} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" "--updated"
+    ${EndIf}
+  FunctionEnd
+
+  ; Dosyalara dokunmadan önceki denetimler: klasör, çalışan uygulama ve yedek.
+  Function PrepareTarget
+    ${If} $Prepared == 1
+      Return
+    ${EndIf}
+    Call CheckTargetDir
+    ${If} $R9 == 1
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(badDir)$\r$\n$\r$\n$INSTDIR" /SD IDOK
+      SetErrorLevel 3
+      Quit
+    ${EndIf}
+    StrCpy $R8 0
+    Call FindRunning
+    ${If} $R9 == 1
+      ${IfNot} ${isUpdated}
+        MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK closeApp
+        Abort
+      ${EndIf}
+      closeApp:
+      StrCpy $R8 1
+      Call FindRunning
+      ${If} $R9 == 1
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(stillOpen)" /SD IDOK
+        SetErrorLevel 5
+        Quit
+      ${EndIf}
+    ${EndIf}
+    Call BackupPrevious
+    StrCpy $Prepared 1
+  FunctionEnd
+
   Function .onInstFailed
     Call RestorePrevious
+    Call ReopenPrevious
   FunctionEnd
   Function .onGUIEnd
     Call RestorePrevious
@@ -190,28 +260,44 @@ Var pid
 !macro customInit
   StrCpy $WantDesktop 1
   Call RestorePrevious
+  ; Tüm kullanıcılar için kurulu sürümün sessiz güncellemesi burada, yönetici izniyle açılan kopyada sürer.
+  ${If} ${UAC_IsInnerInstance}
+  ${AndIf} ${Silent}
+    Call PrepareTarget
+  ${EndIf}
+!macroend
+
+; Şablonun kendi denetimi sessiz kurulumda da mesaj kutusu açar ve yedeği geri yüklemez.
+!macro customUnInstallCheck
+  ${If} $R0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed): $R0" /SD IDOK
+    SetErrorLevel 2
+    Call RestorePrevious
+    Call ReopenPrevious
+    Quit
+  ${EndIf}
 !macroend
 
 !macro customCheckAppRunning
-  !ifndef BUILD_UNINSTALLER
-    ; Şablon hedef klasördeki süreçleri kapatır; bu yüzden klasör ondan önce denetlenir.
-    Call CheckTargetDir
-    ${If} $R9 == 1
-      MessageBox MB_OK|MB_ICONEXCLAMATION "$(badDir)$\r$\n$\r$\n$INSTDIR" /SD IDOK
-      SetErrorLevel 3
-      Quit
-    ${EndIf}
-  !endif
-  !insertmacro IS_POWERSHELL_AVAILABLE
-  !insertmacro _CHECK_APP_RUNNING
-  !ifndef BUILD_UNINSTALLER
-    Call BackupPrevious
+  !ifdef BUILD_UNINSTALLER
+    !insertmacro IS_POWERSHELL_AVAILABLE
+    !insertmacro _CHECK_APP_RUNNING
+  !else
+    Call PrepareTarget
   !endif
 !macroend
 
 !macro customInstall
   ${If} $WantDesktop == 0
     Delete "$newDesktopLink"
+  ${EndIf}
+  ; Dosyalar yerine konamadıysa eski sürüme dönülür.
+  ${IfNot} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+  ${OrIfNot} ${FileExists} "$INSTDIR\resources\app.asar"
+    SetErrorLevel 6
+    Call RestorePrevious
+    Call ReopenPrevious
+    Quit
   ${EndIf}
   ; Buraya gelindiyse kurulum tamamdır; yedeğe artık gerek yok.
   ReadRegStr $PendingDir HKCU "${SETUP_KEY}" "PendingDir"

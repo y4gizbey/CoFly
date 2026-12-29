@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 type Tone = 'primary' | 'plain' | 'quiet' | 'danger';
 export function Button({ tone = 'plain', busy = false, children, ...rest }: { tone?: Tone; busy?: boolean; children: ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
@@ -55,5 +55,14 @@ export function Switch({ label, hint, checked, onChange }: { label: string; hint
       <input id={id} type="checkbox" role="switch" checked={checked} aria-describedby={hint ? `${id}-h` : undefined} onChange={(e) => onChange(e.target.checked)} />
     </div>
   );
+}
+/** Seviye saniyede birçok kez değiştiği için React durumuna değil doğrudan öğeye yazılır. */
+export function LevelBar({ level, label }: { level: { current: number }; label: string }): JSX.Element {
+  const bar = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const timer = setInterval(() => { if (bar.current && !document.hidden) bar.current.style.transform = `scaleX(${level.current.toFixed(2)})`; }, 100);
+    return () => clearInterval(timer);
+  }, [level]);
+  return <div className="meter" role="img" aria-label={label}><span ref={bar} /></div>;
 }
 export const keyName = (code: string): string => code.replace(/^Key|^Digit/, '').replace(/([a-z])([A-Z])/g, '$1 $2');

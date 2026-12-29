@@ -1,4 +1,4 @@
-import type { CrewMember, FlightPlan, LinkQuality, Presence, SessionState } from '@cofly/protocol';
+import type { Clearance, CrewMember, FlightPlan, LinkQuality, Presence, SessionState } from '@cofly/protocol';
 
 export type LogLevel = 'info' | 'warning' | 'error';
 export interface LogEntry { id: number; at: number; level: LogLevel; code: string; detail: Record<string, string | number>; count: number }
@@ -24,6 +24,9 @@ export interface EngineState {
   quality: (LinkQuality & { member: string })[];
   sync: SyncStatus;
   plan: FlightPlan | null;
+  /** Planı oturuma getiren pilot. */
+  planBy: string | null;
+  clearance: Clearance | null;
   lastError: { code: string; detail: Record<string, string | number> } | null;
 }
 export type { CrewMember };

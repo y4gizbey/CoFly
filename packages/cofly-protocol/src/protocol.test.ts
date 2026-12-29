@@ -7,7 +7,7 @@ import {
 
 const pose: Pose = {
   epoch: 3, seq: 9, time: 1234.5, lat: 40.9769, lon: 28.8146, altFt: 163, aglFt: 0, pitchDeg: -1, bankDeg: 0.5, headingDeg: 174,
-  velX: 0, velY: 0, velZ: 12, rotX: 0, rotY: 0.01, rotZ: 0, elevator: 0.1, aileron: 0, rudder: 0, onGround: true,
+  velX: 0, velY: 0, velZ: 12, rotX: 0, rotY: 0.01, rotZ: 0, elevator: 0.1, aileron: 0, rudder: 0, throttle1: 0.62, throttle2: 0.6, onGround: true,
 };
 
 function seeded(seed: number): () => number {

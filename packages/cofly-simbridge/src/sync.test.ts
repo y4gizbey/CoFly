@@ -43,7 +43,7 @@ test('aynı anda verilen çelişkili komutlar iki tarafta tek sonuca varır', as
 
 test('gaz kolları ayrı ayrı, iki yönde ve yankısız ilerler', async () => {
   const { a, b } = await pair({ delayMs: 30, jitterMs: 15, loss: 0.1, random: seeded(11) });
-  for (let v = 16.67; v <= 62.5; v += 3) {
+  for (let v = 25; v <= 62.5; v += 3) {
     a.sim.userInput('ENGINE_THROTTLE_1', v);
     await sleep(20);
   }
@@ -51,8 +51,8 @@ test('gaz kolları ayrı ayrı, iki yönde ve yankısız ilerler', async () => {
   await until('THR1 katılanda', () => Math.abs(b.sim.inputs.get('ENGINE_THROTTLE_1')! - 62.5) < 0.4);
   assert.ok(Math.abs(b.sim.inputs.get('ENGINE_THROTTLE_2')! - 16.67) < 0.4, 'THR2 yerinde kalmalı');
   await sleep(700);
-  b.sim.userInput('ENGINE_THROTTLE_2', 0);
-  await until('ters itki hostta', () => a.sim.inputs.get('ENGINE_THROTTLE_2')! < 0.4);
+  b.sim.userInput('ENGINE_THROTTLE_2', 25);
+  await until('THR2 rölantide', () => Math.abs(a.sim.inputs.get('ENGINE_THROTTLE_2')! - 25) < 0.4);
   await sleep(700);
   assert.ok(Math.abs(a.sim.inputs.get('ENGINE_THROTTLE_1')! - 62.5) < 0.4, 'THR1 geri kaymamalı');
 });
@@ -83,7 +83,7 @@ test('motorun aldığı komut gaz kolu sanılmaz, kol olaylarından izlenir', as
   await sleep(400);
   assert.ok(Math.abs(b.port.read('engine.thrust1')! - 54.2) < 0.4);
   a.sim.events.simEvent?.('THROTTLE_CUT', 0);
-  await until('iki kol da rölantide', () => [1, 2].every((n) => Math.abs((b.port.read(`engine.thrust${n}`) ?? 0) - 16.67) < 0.4));
+  await until('iki kol da rölantide', () => [1, 2].every((n) => Math.abs((b.port.read(`engine.thrust${n}`) ?? 0) - 25) < 0.4));
 });
 
 test('kokpitte basılı kalmış düğmeye karşıdan gelen basış kaybolmaz', async () => {

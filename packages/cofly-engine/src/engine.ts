@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
-  HandshakeError, acceptLink, createJoinCode, deriveAuthKey, formatJoinCode, openLink, parseJoinCode,
-  type FlightPlan, type FrameChannel, type JoinCode, type SecureLink, type TransferAction,
+  HandshakeError, PROTOCOL_MAJOR, acceptLink, createJoinCode, deriveAuthKey, formatJoinCode, openLink, parseJoinCode, sharePlan,
+  type Clearance, type ClearanceField, type FlightPlan, type FrameChannel, type JoinCode, type SecureLink, type SharedPlan, type TransferAction,
 } from '@cofly/protocol';
 import { ClientSession } from './clientSession.js';
 import { HostSession, cleanName } from './hostSession.js';
@@ -45,7 +45,8 @@ export class CoFlyEngine {
   private code: JoinCode | null = null;
   private authKey: Buffer | null = null;
   private resume = '';
-  private plan: FlightPlan | null = null;
+  private plan: SharedPlan | null = null;
+  private clearance: Clearance | null = null;
   private lastError: EngineState['lastError'] = null;
   private readonly upgrades = new Map<string, PeerUpgrade>();
   /** Her yeni oturumda artar; eski oturumdan kalan zamanlayıcılar bununla ayıklanır. */
@@ -97,10 +98,11 @@ export class CoFlyEngine {
     this.host = new HostSession(this.options.port, cleanName(name), this.options.appVersion, this.log, {
       changed: () => this.onChange(),
       plan: (plan) => this.setPlanState(plan),
+      clearance: (clearance) => this.setClearanceState(clearance),
       voice: (from, frame) => this.onVoice(from, frame),
       signal: (peer, message) => this.upgrades.get(peer)?.receive(message),
       peerReady: (peer, link) => this.upgrade(peer, link, true, (m) => link.send(m)),
-    }, this.now, this.history);
+    }, this.now, this.history, this.plan, this.clearance);
     const accept = (channel: FrameChannel): void => void this.accept(channel);
     try {
       this.lan = await LanHost.open(this.code.locator, accept, this.options.discoveryPort);
@@ -232,6 +234,7 @@ export class CoFlyEngine {
     return new ClientSession(this.options.port, name, this.options.appVersion, this.log, {
       changed: () => this.onChange(),
       plan: (plan) => this.setPlanState(plan),
+      clearance: (clearance) => this.setClearanceState(clearance),
       voice: (from, frame) => this.onVoice(from, frame),
       signal: (message) => this.upgrades.get('host')?.receive(message),
       welcomed: (link) => {
@@ -239,13 +242,13 @@ export class CoFlyEngine {
         this.upgrade('host', link, false, (m) => this.client?.signal(m));
       },
       lost: (reason) => void this.reconnect(reason),
-      ended: (reason) => {
+      ended: (reason, hostApp) => {
         this.reset();
         if (reason === 'ended') this.log.add('info', 'session.ended');
-        else this.fail(`session.refused.${reason}`);
+        else this.fail(`session.refused.${reason}`, { mine: this.options.appVersion, theirs: hostApp ?? '?' });
         this.onChange();
       },
-    }, this.now, this.history);
+    }, this.now, this.history, () => this.plan);
   }
 
   private async reconnect(reason: string): Promise<void> {
@@ -297,10 +300,19 @@ export class CoFlyEngine {
     else this.client?.transfer(action, to);
   }
 
-  sharePlan(plan: FlightPlan): void {
-    this.setPlanState(plan);
-    if (this.host) this.host.setPlan(plan);
-    else this.client?.setPlan(plan);
+  /** false: bu plan zaten oturumda. */
+  sharePlan(plan: FlightPlan, by: string): boolean {
+    const shared = sharePlan(plan, cleanName(by));
+    if (shared.id === this.plan?.id) return false;
+    this.setPlanState(shared);
+    if (this.host) this.host.setPlan(shared);
+    else this.client?.setPlan(shared);
+    return true;
+  }
+
+  setClearance(field: ClearanceField, value: string, by: string): void {
+    if (this.host) this.host.setClearance(field, value.slice(0, 200), cleanName(by));
+    else this.client?.setClearance(field, value.slice(0, 200));
   }
 
   /** Host kendi durumunu yeniden yayınlar, katılan taraf host'tan tam görüntü ister. */
@@ -335,7 +347,7 @@ export class CoFlyEngine {
         journalComplete: this.history.complete,
         diverged: s ? [...s.controls.diverged].map(([id, d]) => ({ id, ...d })) : [],
       },
-      plan: this.plan, lastError: this.lastError,
+      plan: this.plan?.plan ?? null, planBy: this.plan?.by ?? null, clearance: this.clearance, lastError: this.lastError,
     };
   }
 
@@ -344,8 +356,13 @@ export class CoFlyEngine {
     clearInterval(this.timer);
   }
 
-  private setPlanState(plan: FlightPlan): void {
-    this.plan = plan;
+  private setPlanState(shared: SharedPlan): void {
+    if (this.plan?.id !== shared.id) this.log.add('info', 'plan.received', { name: shared.by, origin: shared.plan.origin, destination: shared.plan.destination });
+    this.plan = shared;
+    this.onChange();
+  }
+  private setClearanceState(clearance: Clearance): void {
+    this.clearance = clearance;
     this.onChange();
   }
   private setStatus(status: SessionStatus): void {
@@ -390,7 +407,11 @@ export class EngineError extends Error {
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 function connectErrorCode(error: unknown): string {
-  if (error instanceof HandshakeError) return error.reason === 'version' ? 'join.version' : 'join.rejected';
+  if (error instanceof HandshakeError && error.reason === 'version') {
+    const theirs = Number(error.remoteVersion?.split('.')[0]);
+    return theirs > PROTOCOL_MAJOR ? 'join.versionOlder' : theirs < PROTOCOL_MAJOR ? 'join.versionNewer' : 'join.version';
+  }
+  if (error instanceof HandshakeError) return 'join.rejected';
   if (error instanceof RelayError) return `join.${error.code}`;
   return 'join.unreachable';
 }

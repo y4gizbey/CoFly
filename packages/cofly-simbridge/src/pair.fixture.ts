@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after } from 'node:test';
 import { acceptLink, createJoinCode, deriveAuthKey, memoryChannelPair, openLink, type MemoryNetwork } from '@cofly/protocol';
+import type { Clearance, SharedPlan } from '@cofly/protocol';
 import { ClientSession, EventLog, HostSession } from '@cofly/engine';
 import { MockTransport, SimAdapter } from './index.js';
 
@@ -47,20 +48,23 @@ function wire(port: SimAdapter, session: () => HostSession | ClientSession | nul
   cleanups.push(() => clearInterval(timer));
 }
 
-export async function pair(network: MemoryNetwork = {}, prepare?: (host: MockTransport) => Promise<void> | void) {
+export async function pair(network: MemoryNetwork = {}, prepare?: (host: MockTransport, client: MockTransport) => Promise<void> | void) {
   const [a, b] = await Promise.all([cockpit(), cockpit()]);
   const now = (): number => performance.now();
   let host: HostSession | null = null;
   let client: ClientSession | null = null;
+  const shared = { host: { plan: null as SharedPlan | null, clearance: null as Clearance | null }, client: { plan: null as SharedPlan | null, clearance: null as Clearance | null }, plans: 0 };
   wire(a.port, () => host);
   wire(b.port, () => client);
-  host = new HostSession(a.port, 'Kaptan', '1.0.0', new EventLog(() => {}), { changed() {}, plan() {}, voice() {}, signal() {}, peerReady() {} }, now);
-  await prepare?.(a.sim);
+  host = new HostSession(a.port, 'Kaptan', '1.0.0', new EventLog(() => {}), {
+    changed() {}, plan: (p) => { shared.host.plan = p; }, clearance: (c) => { shared.host.clearance = c; }, voice() {}, signal() {}, peerReady() {},
+  }, now);
+  await prepare?.(a.sim, b.sim);
   const key = await deriveAuthKey(createJoinCode());
   let welcomed = false;
   client = new ClientSession(b.port, 'Yardımcı', '1.0.0', new EventLog(() => {}), {
-    changed() {}, plan() {}, voice() {}, signal() {}, welcomed: () => { welcomed = true; }, lost() {}, ended() {},
-  }, now);
+    changed() {}, plan: (p) => { shared.client.plan = p; shared.plans++; }, clearance: (c) => { shared.client.clearance = c; }, voice() {}, signal() {}, welcomed: () => { welcomed = true; }, lost() {}, ended() {},
+  }, now, undefined, () => shared.client.plan);
   const connect = async (): Promise<void> => {
     welcomed = false;
     // El sıkışma gerçekte sıralı ve kayıpsız WebSocket üzerinden yapılır; kayıp ondan sonra başlar.
@@ -74,5 +78,5 @@ export async function pair(network: MemoryNetwork = {}, prepare?: (host: MockTra
   };
   await connect();
   cleanups.push(() => { client!.close(); host!.close(); });
-  return { a, b, host, client, connect };
+  return { a, b, host, client, connect, shared };
 }

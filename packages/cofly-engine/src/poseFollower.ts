@@ -7,7 +7,7 @@ export const POSE_STALE_MS = 1500;
 const BLEND_MS = 600;
 const SNAP_DISTANCE_FT = 1500;
 const FT_PER_DEG = 364567;
-const SCALARS = ['altFt', 'aglFt', 'pitchDeg', 'velX', 'velY', 'velZ', 'rotX', 'rotY', 'rotZ', 'elevator', 'aileron', 'rudder'] as const;
+const SCALARS = ['altFt', 'aglFt', 'pitchDeg', 'velX', 'velY', 'velZ', 'rotX', 'rotY', 'rotZ', 'elevator', 'aileron', 'rudder', 'throttle1', 'throttle2'] as const;
 
 interface Offset { lat: number; lon: number; altFt: number; pitchDeg: number; bankDeg: number; headingDeg: number }
 

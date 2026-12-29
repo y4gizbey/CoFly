@@ -126,6 +126,12 @@ th, td { padding: 8px var(--s4); } tbody tr + tr td { border-top: 1px solid var(
 .settings .section { gap: var(--s5); } .settings .support { justify-self: start; }
 .installs li { display: grid; gap: 2px; padding: var(--s3) 0; border-top: 1px solid var(--ink-3); } .path { user-select: text; overflow-wrap: anywhere; color: var(--text-2); } .limits li, .developers li { display: grid; padding: var(--s2) 0; border-top: 1px solid var(--ink-3); }
 
+.notice-update { background: var(--ink-2); border-color: var(--line-strong); }
+.range { display: grid; grid-template-columns: minmax(0, 1fr) 56px; align-items: center; gap: var(--s3); }
+.clearance { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s4) var(--s5); } .clearance .field:has([data-field='route'], [data-field='remarks']) { grid-column: 1 / -1; max-width: none; }
+.atc-status { max-height: none; } .atc-status th { position: static; }
+.notes { max-height: 320px; overflow: auto; padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: var(--s2); user-select: text; } .notes h4 { font: 600 15px var(--display); margin-top: var(--s2); } .notes .bullet { padding-left: var(--s4); position: relative; } .notes .bullet::before { content: '–'; position: absolute; left: 0; color: var(--text-2); }
+
 @media (max-width: 1000px) { .topbar { gap: var(--s4); } .topbar nav button { padding: 0 10px; } .triple { grid-template-columns: 1fr; } .ops { grid-template-columns: 1fr 1fr; } .ops > section:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); } }
 @media (max-width: 760px) {
   #root { grid-template-rows: var(--bar) minmax(0, 1fr) 60px; }
@@ -134,6 +140,7 @@ th, td { padding: 8px var(--s4); } tbody tr + tr td { border-top: 1px solid var(
   .page { padding: var(--s5) var(--s4); } .headline { padding: var(--s4) var(--s4) 0; min-height: 250px; } .split, .settings-body { grid-template-columns: minmax(0, 1fr); } .settings nav { grid-template-columns: 1fr 1fr; }
   .ops { grid-template-columns: minmax(0, 1fr); margin: 0 var(--s4) var(--s4); } .ops > section + section { border-left: 0; border-top: 1px solid var(--line); } .ops > section { padding: var(--s4); }
   .aircraft { width: 108%; top: 90px; } .ridges { top: 60px; height: 240px; } .scene::after { inset: 300px 0 0; }
+  .atc-status :is(th, td) { padding: 8px var(--s2); }
   .import-bar { flex-direction: column; } .import-bar .btn { margin-top: 0; } .import-bar .field { flex: none; width: 100%; } .route-strip { gap: var(--s3); } .route-strip strong { font-size: 28px; } .flightdeck { padding-inline: 0; gap: var(--s3); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
