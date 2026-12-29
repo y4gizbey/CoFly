@@ -1,6 +1,6 @@
 {
   "name": "cofly",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "MIT",
   "private": true,
   "description": "CoFly - Shared cockpit for Microsoft Flight Simulator 2024",

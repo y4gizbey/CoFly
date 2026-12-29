@@ -1,7 +1,7 @@
 {
   "name": "@cofly/desktop",
   "productName": "CoFly",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "CoFly - Shared cockpit for Microsoft Flight Simulator 2024",
   "author": "Yağız Efe Ağcahan, Rahmi Çınar Sarı, Emir Kaya",
   "private": true,

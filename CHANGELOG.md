@@ -1,6 +1,6 @@
 # Değişiklikler
 
-## 1.2.0
+## 1.2.1
 
 1.1 sürümleriyle aynı oturumda kullanılamaz; iki pilot da güncellemeli. 1.1 kullananlar bu sürümü bir kez elle kurar, sonrakiler uygulamanın içinden gelir.
 
